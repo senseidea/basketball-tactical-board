@@ -1,0 +1,3871 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>バスケットボール作戦ボード - 体育授業・部活動支援</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts (Noto Sans JP) -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700;900&display=swap" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        html, body {
+            font-family: 'Noto Sans JP', sans-serif;
+            overscroll-behavior-y: contain;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            min-height: 100dvh;
+            height: 100dvh;
+            touch-action: pan-x pan-y pinch-zoom;
+        }
+
+        input, textarea, select {
+            touch-action: manipulation;
+            user-select: text;
+            -webkit-user-select: text;
+        }
+
+        .overflow-y-auto, .overflow-x-auto {
+            touch-action: pan-x pan-y pinch-zoom;
+        }
+
+        /* コート枠内のみブラウザのスクロール等を抑制して操作を安定化 */
+        #pitch-wrapper {
+            touch-action: none;
+        }
+
+        /* 体育館木目フローリング模様（全面・横向き板張り） */
+        .pitch-court-full {
+            background-color: #d99b52;
+            background-image:
+                repeating-linear-gradient(
+                    0deg,
+                    rgba(146, 64, 14, 0.08) 0px,
+                    rgba(146, 64, 14, 0.08) 1px,
+                    transparent 1px,
+                    transparent 14px
+                ),
+                linear-gradient(
+                    180deg,
+                    #cf8d40 0%,
+                    #dca056 50%,
+                    #cf8d40 100%
+                );
+        }
+
+        /* 体育館木目フローリング模様（半面・縦向き板張り） */
+        .pitch-court-half {
+            background-color: #d99b52;
+            background-image:
+                repeating-linear-gradient(
+                    90deg,
+                    rgba(146, 64, 14, 0.08) 0px,
+                    rgba(146, 64, 14, 0.08) 1px,
+                    transparent 1px,
+                    transparent 14px
+                ),
+                linear-gradient(
+                    90deg,
+                    #cf8d40 0%,
+                    #dca056 50%,
+                    #cf8d40 100%
+                );
+        }
+
+        :root {
+            --token-size: 38px;
+            --token-hit-size: 44px;
+            --token-border: 2.5px;
+            --ring-hold-size: 58px;
+            --ring-armed-size: 52px;
+            --ring-select-size: 50px;
+            --name-font-size: 11px;
+        }
+
+        .player-token {
+            position: absolute;
+            width: var(--token-hit-size);
+            height: var(--token-hit-size);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transform: translate(-50%, -50%);
+            touch-action: none;
+            z-index: 25;
+            transition: transform 0.08s ease-out;
+            cursor: grab;
+        }
+
+        .player-token.dragging {
+            transform: translate(-50%, -50%) scale(1.18);
+            z-index: 50;
+            cursor: grabbing;
+        }
+
+        .player-circle {
+            width: var(--token-size);
+            height: var(--token-size);
+            border-radius: 9999px;
+            border: var(--token-border) solid #ffffff;
+            box-shadow: 0 3px 7px rgba(0, 0, 0, 0.45);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            pointer-events: none;
+        }
+
+        .player-token.dragging .player-circle {
+            box-shadow: 0 8px 18px rgba(0, 0, 0, 0.6);
+        }
+
+        .ghost-token {
+            position: absolute;
+            width: var(--token-hit-size);
+            height: var(--token-hit-size);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transform: translate(-50%, -50%);
+            touch-action: none;
+            z-index: 18;
+            opacity: 0.55;
+            cursor: pointer;
+        }
+
+        .ghost-circle {
+            width: var(--token-size);
+            height: var(--token-size);
+            border-radius: 9999px;
+            border: 2px dashed #ffffff;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.35);
+            position: relative;
+            pointer-events: none;
+        }
+
+        .ball-circle {
+            width: var(--token-size);
+            height: var(--token-size);
+            border-radius: 9999px;
+            background-color: #ea580c;
+            border: var(--token-border) solid #1e293b;
+            box-shadow: 0 3px 7px rgba(0, 0, 0, 0.55);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            pointer-events: none;
+        }
+
+        .hold-ring-svg {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: var(--ring-hold-size);
+            height: var(--ring-hold-size);
+            transform: translate(-50%, -50%) rotate(-90deg);
+            pointer-events: none;
+            z-index: 60;
+        }
+
+        .ghost-armed-ring {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: var(--ring-armed-size);
+            height: var(--ring-armed-size);
+            transform: translate(-50%, -50%);
+            border-radius: 9999px;
+            border: 2.5px solid #38bdf8;
+            box-shadow: 0 0 12px rgba(56, 189, 248, 0.95), inset 0 0 6px rgba(56, 189, 248, 0.6);
+            pointer-events: none;
+            z-index: 45;
+            animation: ghost-pulse 1.2s ease-in-out infinite;
+        }
+
+        @keyframes ghost-pulse {
+            0%, 100% { transform: translate(-50%, -50%) scale(1); opacity: 0.95; }
+            50% { transform: translate(-50%, -50%) scale(1.08); opacity: 0.65; }
+        }
+
+        .multi-selected-ring {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: var(--ring-select-size);
+            height: var(--ring-select-size);
+            transform: translate(-50%, -50%);
+            border-radius: 9999px;
+            border: 2.5px solid #a3e635;
+            box-shadow: 0 0 10px rgba(163, 230, 53, 0.9), inset 0 0 5px rgba(163, 230, 53, 0.5);
+            pointer-events: none;
+            z-index: 42;
+        }
+
+        .player-name-tag {
+            position: absolute;
+            top: calc(50% + (var(--token-size) / 2) + 2px);
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: rgba(15, 23, 42, 0.9);
+            color: #ffffff;
+            font-size: var(--name-font-size);
+            font-weight: 700;
+            padding: 1px 5px;
+            border-radius: 4px;
+            white-space: nowrap;
+            pointer-events: none;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            line-height: 1.2;
+        }
+
+        .ball-token {
+            position: absolute;
+            width: var(--token-hit-size);
+            height: var(--token-hit-size);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transform: translate(-50%, -50%);
+            touch-action: none;
+            z-index: 30;
+            cursor: grab;
+            filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.55));
+            transition: transform 0.08s ease-out;
+        }
+
+        .ball-token.dragging {
+            transform: translate(-50%, -50%) scale(1.25);
+            z-index: 55;
+            cursor: grabbing;
+        }
+
+        .prop-token {
+            position: absolute;
+            width: var(--token-hit-size);
+            height: var(--token-hit-size);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transform: translate(-50%, -50%);
+            touch-action: none;
+            z-index: 22;
+            cursor: grab;
+            transition: transform 0.08s ease-out;
+        }
+
+        .prop-token.dragging {
+            transform: translate(-50%, -50%) scale(1.2);
+            z-index: 52;
+            cursor: grabbing;
+        }
+
+        #trail-canvas {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 12;
+        }
+
+        #draw-canvas {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+        }
+
+        .draw-mode-active,
+        .eraser-mode-active {
+            touch-action: none;
+        }
+
+        .draw-mode-active #draw-canvas {
+            z-index: 35;
+            pointer-events: auto;
+            cursor: crosshair;
+            touch-action: none;
+        }
+
+        .eraser-mode-active #draw-canvas {
+            z-index: 35;
+            pointer-events: auto;
+            cursor: cell;
+            touch-action: none;
+        }
+
+        .draw-mode-active .player-token,
+        .draw-mode-active .ghost-token,
+        .draw-mode-active .ball-token,
+        .draw-mode-active .prop-token,
+        .eraser-mode-active .player-token,
+        .eraser-mode-active .ghost-token,
+        .eraser-mode-active .ball-token,
+        .eraser-mode-active .prop-token {
+            pointer-events: none;
+        }
+
+        .move-mode-active #draw-canvas {
+            z-index: 14;
+            pointer-events: none;
+        }
+
+        .move-mode-active .player-token,
+        .move-mode-active .ghost-token,
+        .move-mode-active .ball-token,
+        .move-mode-active .prop-token {
+            pointer-events: auto;
+        }
+
+        .bench-slot-item {
+            touch-action: none;
+            cursor: grab;
+        }
+        .bench-slot-item:active {
+            cursor: grabbing;
+        }
+        .player-token.swap-target-highlight .player-circle {
+            box-shadow: 0 0 0 4px #38bdf8, 0 0 16px rgba(56, 189, 248, 0.95);
+            transform: scale(1.12);
+        }
+
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 flex flex-col overflow-x-hidden overflow-y-auto">
+
+    <!-- スリム・コンパクト 1行ヘッダー -->
+    <header class="bg-slate-900 border-b border-slate-800 px-2 py-1 flex items-center justify-between gap-1.5 shadow-md z-40 shrink-0 overflow-x-auto no-scrollbar">
+        
+        <!-- 1. コート切替 ＆ チーム別フォーメーション -->
+        <div class="flex items-center gap-1.5 shrink-0">
+            <button id="btn-court-mode-trigger" type="button" onclick="toggleCourtModeMenu(event)" class="bg-amber-600 hover:bg-amber-500 text-white px-2.5 py-1 rounded-lg border border-amber-400/50 text-xs font-bold transition shadow-xs flex items-center gap-1.5 shrink-0" title="コート表示の切り替え（半面(上)：攻撃 / 半面(下)：守備 / 全面）">
+                <i class="fa-solid fa-basketball text-[11px]"></i>
+                <span id="court-mode-label">半面(上)</span>
+                <i class="fa-solid fa-caret-down text-[10px] opacity-90"></i>
+            </button>
+
+            <div class="relative flex items-center gap-1 bg-slate-950 px-1.5 py-0.5 rounded-lg border border-slate-700" title="左チーム（半面時は下側）のユニフォーム色とフォーメーション">
+                <button id="btn-color-ally" type="button" onclick="toggleTeamColorPicker('ally', event)" class="w-4 h-4 rounded-full bg-[#2563EB] border-2 border-white shrink-0 shadow-xs hover:scale-110 transition cursor-pointer" title="タップしてユニフォーム色を変更"></button>
+                <select id="select-formation-ally" onchange="changeTeamFormation('ally', this.value)" class="bg-slate-950 text-slate-100 text-xs font-bold focus:outline-none cursor-pointer py-0.5">
+                    <option value="5-out">5アウト (攻)</option>
+                    <option value="4-out-1-in">4アウト1イン (攻)</option>
+                    <option value="horns">ホーンズ (攻)</option>
+                    <option value="man-to-man">マンツーマン (守)</option>
+                    <option value="2-3-zone">2-3ゾーン (守)</option>
+                    <option value="3-2-zone">3-2ゾーン (守)</option>
+                    <option value="none">無し</option>
+                </select>
+            </div>
+
+            <div class="relative flex items-center gap-1 bg-slate-950 px-1.5 py-0.5 rounded-lg border border-slate-700" title="右チーム（半面時は上側）のユニフォーム色とフォーメーション">
+                <button id="btn-color-enemy" type="button" onclick="toggleTeamColorPicker('enemy', event)" class="w-4 h-4 rounded-full bg-[#EF4444] border-2 border-white shrink-0 shadow-xs hover:scale-110 transition cursor-pointer" title="タップしてユニフォーム色を変更"></button>
+                <select id="select-formation-enemy" onchange="changeTeamFormation('enemy', this.value)" class="bg-slate-950 text-slate-100 text-xs font-bold focus:outline-none cursor-pointer py-0.5">
+                    <option value="man-to-man">マンツーマン (守)</option>
+                    <option value="2-3-zone">2-3ゾーン (守)</option>
+                    <option value="3-2-zone">3-2ゾーン (守)</option>
+                    <option value="5-out">5アウト (攻)</option>
+                    <option value="4-out-1-in">4アウト1イン (攻)</option>
+                    <option value="horns">ホーンズ (攻)</option>
+                    <option value="none">無し</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- 2. 操作ツール切替 -->
+        <div class="flex items-center gap-1 shrink-0">
+            <div class="flex bg-slate-950 p-0.5 rounded-lg border border-slate-700">
+                <button id="btn-tool-move" onclick="setToolMode('move')" class="px-2 py-1 rounded-md text-xs font-bold transition bg-blue-600 text-white shadow-xs">
+                    <i class="fa-solid fa-hand-pointer mr-1"></i>移動
+                </button>
+                <button id="btn-tool-line" onclick="handlePenButtonClick('pen-line', event)" class="px-2 py-1 rounded-md text-xs font-bold transition text-slate-300 hover:text-white flex items-center gap-1" title="フリーハンド線（タップで太さ・色を選択）">
+                    <i class="fa-solid fa-pen"></i>
+                    <span>線</span>
+                    <span class="pen-active-dot w-2 h-2 rounded-full bg-white border border-slate-500"></span>
+                </button>
+                <button id="btn-tool-arrow" onclick="handlePenButtonClick('pen-arrow', event)" class="px-2 py-1 rounded-md text-xs font-bold transition text-slate-300 hover:text-white flex items-center gap-1" title="矢印ペン（ドリブル・カットの指示）">
+                    <i class="fa-solid fa-arrow-right-long"></i>
+                    <span>矢印</span>
+                    <span class="pen-active-dot w-2 h-2 rounded-full bg-white border border-slate-500"></span>
+                </button>
+                <button id="btn-tool-dashed" onclick="handlePenButtonClick('pen-dashed', event)" class="px-2 py-1 rounded-md text-xs font-bold transition text-slate-300 hover:text-white flex items-center gap-1" title="パス破線矢印ペン（パスコースの指示）">
+                    <i class="fa-solid fa-ellipsis"></i>
+                    <span>パス線</span>
+                    <span class="pen-active-dot w-2 h-2 rounded-full bg-white border border-slate-500"></span>
+                </button>
+                <button id="btn-tool-eraser" onclick="setToolMode('eraser')" class="px-2 py-1 rounded-md text-xs font-bold transition text-slate-300 hover:text-white" title="描いた線や矢印をなぞって消す">
+                    <i class="fa-solid fa-eraser mr-1"></i>消去
+                </button>
+            </div>
+        </div>
+
+        <!-- 3. アクションボタン群 -->
+        <div class="flex items-center gap-1 shrink-0">
+            <button onclick="openTacticsModal()" class="px-2 py-1 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs transition flex items-center gap-1" title="現在の盤面（選手配置・線・残像）を保存・呼び出し">
+                <i class="fa-solid fa-bookmark"></i>
+                <span>作戦メモ</span>
+            </button>
+
+            <button id="btn-toggle-quick-memo" onclick="toggleQuickMemoBar()" class="px-2 py-1 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 transition flex items-center gap-1" title="ボードの下に2行メモ欄を開閉（スクショ記録用）">
+                <i class="fa-solid fa-note-sticky"></i>
+                <span>メモ</span>
+            </button>
+
+            <button onclick="openRosterModal()" class="px-2 py-1 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white shadow-xs transition flex items-center gap-1" title="生徒名の入力（コート5名＋ベンチ5名）とクラス別名簿の保存・呼び出し">
+                <i class="fa-solid fa-users-gear"></i>
+                <span>名簿</span>
+            </button>
+
+            <button onclick="toggleBenchTray()" id="btn-toggle-bench" class="px-2 py-1 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 transition flex items-center gap-1" title="ベンチメンバー5名（控えトレイ）の表示／非表示を切り替え">
+                <i class="fa-solid fa-chair"></i>
+                <span>ベンチ</span>
+            </button>
+
+            <button onclick="togglePropsPopover(event)" id="btn-props-trigger" class="px-2 py-1 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-orange-300 border border-slate-700 transition flex items-center gap-1" title="コーン・ディスク・追加ボール・★・番号などの練習道具をコートに配置">
+                <i class="fa-solid fa-shapes"></i>
+                <span>道具</span>
+            </button>
+
+            <button onclick="undoLastAction()" class="px-2 py-1 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 transition flex items-center gap-1" title="直前の操作（選手移動・線・残像）を1つ戻す">
+                <i class="fa-solid fa-rotate-left"></i>
+                <span>戻す</span>
+            </button>
+
+            <button onclick="clearLinesAndGhosts()" class="px-2 py-1 rounded-lg text-xs font-bold bg-rose-600 hover:bg-rose-500 text-white shadow-xs transition flex items-center gap-1" title="描いた線とすべての残像を一括消去">
+                <i class="fa-solid fa-trash-can"></i>
+                <span>全消去</span>
+            </button>
+
+            <button onclick="resetAllPositions()" class="px-2 py-1 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition flex items-center gap-1" title="現在のフォーメーションの初期位置に戻す">
+                <i class="fa-solid fa-arrows-rotate"></i>
+                <span>リセット</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- メインワークスペース -->
+    <div id="workspace-container" class="flex-1 w-full min-h-0 flex flex-col bg-slate-950">
+
+        <!-- メインコートエリア -->
+        <main id="main-stage" class="flex-1 w-full min-h-0 flex flex-col md:flex-row items-center justify-center p-1 sm:p-1.5 gap-1.5 relative bg-slate-950">
+            
+            <!-- 左/下チーム ベンチトレイ（控え5名） -->
+            <aside id="bench-tray-ally" class="hidden bg-slate-900/95 border border-slate-700 rounded-xl p-1.5 flex flex-row md:flex-col items-center gap-1 shrink-0 max-w-full md:max-h-full overflow-x-auto md:overflow-y-auto no-scrollbar z-20 shadow-lg">
+                <div id="bench-tray-ally-title" class="text-[10px] font-bold text-slate-300 px-1 py-0.5 whitespace-nowrap shrink-0">控え</div>
+                <div id="bench-tray-ally-list" class="flex flex-row md:flex-col items-center gap-1"></div>
+            </aside>
+
+            <!-- アスペクト比固定コートコンテナ -->
+            <div id="pitch-wrapper" class="relative pitch-court-half rounded-xl shadow-[0_0_40px_rgba(0,0,0,0.85)] border-[3px] border-slate-700/80 overflow-hidden move-mode-active shrink-0">
+                
+                <!-- 1. バスケットボールコート白線描画 (SVG) -->
+                <svg id="pitch-svg" class="absolute inset-0 w-full h-full pointer-events-none z-10" preserveAspectRatio="none"></svg>
+
+                <!-- 1.5 投げ縄（複数選手囲み選択）プレビュー (SVG) -->
+                <svg id="lasso-svg" class="absolute inset-0 w-full h-full pointer-events-none z-40" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>
+
+                <!-- 2. 残像の滑らかな軌跡描画レイヤー (Canvas) -->
+                <canvas id="trail-canvas"></canvas>
+
+                <!-- 3. フリーハンドペン・矢印・消しゴム描画レイヤー (Canvas) -->
+                <canvas id="draw-canvas"></canvas>
+
+                <!-- 4. 選手・残像・ボールのインタラクティブレイヤー -->
+                <div id="tokens-layer" class="absolute inset-0 w-full h-full z-20"></div>
+
+                <!-- 5. 操作モードガイドバッジ -->
+                <div id="mode-indicator" class="absolute top-2 left-2.5 z-30 pointer-events-none bg-blue-600/85 backdrop-blur-xs text-white text-[11px] font-bold px-2.5 py-0.5 rounded-full shadow border border-white/20">
+                    <i class="fa-solid fa-hand-pointer mr-1"></i>現在：選手移動モード（背景長押しで囲み一括移動／ダブルタップで残像／2秒長押しで名前）
+                </div>
+
+                <!-- 6. チーム凡例バッジ -->
+                <div id="team-legend-badge" class="absolute bottom-2 right-2.5 z-30 pointer-events-none bg-slate-900/75 backdrop-blur-xs text-slate-100 text-[10px] font-bold px-2.5 py-1 rounded-full border border-white/15 flex items-center gap-2.5">
+                    <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-[#2563EB] border border-white"></span>青チーム</span>
+                    <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-[#EF4444] border border-white"></span>赤チーム</span>
+                </div>
+            </div>
+
+            <!-- 右/上チーム ベンチトレイ（控え5名） -->
+            <aside id="bench-tray-enemy" class="hidden bg-slate-900/95 border border-slate-700 rounded-xl p-1.5 flex flex-row md:flex-col items-center gap-1 shrink-0 max-w-full md:max-h-full overflow-x-auto md:overflow-y-auto no-scrollbar z-20 shadow-lg">
+                <div id="bench-tray-enemy-title" class="text-[10px] font-bold text-slate-300 px-1 py-0.5 whitespace-nowrap shrink-0">控え</div>
+                <div id="bench-tray-enemy-list" class="flex flex-row md:flex-col items-center gap-1"></div>
+            </aside>
+        </main>
+
+        <!-- 下部クイックメモバー（2行・デフォルト非表示） -->
+        <section id="quick-memo-bar" class="hidden bg-slate-900 border-t border-slate-700 px-3 py-1.5 shrink-0 flex items-start gap-2 z-30">
+            <span class="text-xs font-bold text-emerald-400 shrink-0 pt-1"><i class="fa-solid fa-pen-to-square mr-1"></i>メモ:</span>
+            <textarea id="quick-memo-body" rows="2" oninput="syncQuickMemoState()" placeholder="授業や試合のねらい・戦術のポイントを2行まで入力できます（そのままスクショや作戦メモ保存が可能）"
+                class="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-white font-bold leading-snug resize-none focus:outline-none focus:border-emerald-400"></textarea>
+            <div class="flex flex-col gap-1 shrink-0">
+                <button type="button" onclick="clearQuickMemo()" class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-300">クリア</button>
+                <button type="button" onclick="toggleQuickMemoBar(false)" class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-400" title="閉じる">
+                    <i class="fa-solid fa-xmark"></i> 閉じる
+                </button>
+            </div>
+        </section>
+    </div>
+
+    <!-- ベンチドラッグ中の追従プロキシ -->
+    <div id="bench-drag-proxy" class="hidden fixed pointer-events-none z-50 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center">
+        <div id="bench-drag-proxy-circle" class="w-9 h-9 rounded-full border-2 border-white shadow-xl"></div>
+        <span id="bench-drag-proxy-name" class="mt-0.5 px-1.5 py-0.5 rounded bg-slate-900/90 text-white text-[10px] font-bold border border-white/25 whitespace-nowrap"></span>
+    </div>
+
+    <!-- コート表示切替ポップオーバー -->
+    <div id="court-mode-popover" class="hidden fixed z-50 bg-slate-800 border border-slate-600 rounded-xl p-1.5 shadow-2xl w-36">
+        <button type="button" data-court-opt="half-top" onclick="selectCourtModeFromMenu('half-top')" class="court-opt-btn w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-bold text-white bg-amber-600 flex items-center justify-between transition">
+            <span>半面(上)</span>
+            <i class="fa-solid fa-check text-[10px]"></i>
+        </button>
+        <button type="button" data-court-opt="half-bottom" onclick="selectCourtModeFromMenu('half-bottom')" class="court-opt-btn w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-200 hover:bg-slate-700 flex items-center justify-between mt-0.5 transition">
+            <span>半面(下)</span>
+            <i class="fa-solid fa-check text-[10px] hidden"></i>
+        </button>
+        <button type="button" data-court-opt="full" onclick="selectCourtModeFromMenu('full')" class="court-opt-btn w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-200 hover:bg-slate-700 flex items-center justify-between mt-0.5 transition">
+            <span>全面</span>
+            <i class="fa-solid fa-check text-[10px] hidden"></i>
+        </button>
+    </div>
+
+    <!-- ユニフォーム色選択ポップオーバー -->
+    <div id="team-color-popover" class="hidden fixed z-50 bg-slate-800 border border-slate-600 rounded-xl p-2.5 shadow-2xl w-52">
+        <div id="team-color-popover-title" class="text-[11px] font-bold text-slate-300 mb-2">ユニフォーム色</div>
+        <div id="team-color-swatches" class="grid grid-cols-5 gap-1"></div>
+    </div>
+
+    <!-- ペン太さ・カラー設定ポップオーバー -->
+    <div id="pen-options-popover" class="hidden fixed z-50 bg-slate-800 border border-slate-600 rounded-xl p-3 shadow-2xl w-72">
+        <div id="pen-options-title" class="text-xs font-bold text-amber-300 mb-2">線の太さ・カラー</div>
+        <div class="flex items-center gap-1.5 mb-2.5">
+            <span class="text-[11px] font-bold text-slate-300 mr-1">太さ:</span>
+            <button type="button" data-width="2.5" onclick="setPenWidth(2.5)" class="pen-width-btn px-2 py-1 rounded text-xs font-bold text-slate-400 hover:text-white transition">細</button>
+            <button type="button" data-width="4.5" onclick="setPenWidth(4.5)" class="pen-width-btn px-2 py-1 rounded text-xs font-bold bg-slate-600 text-white transition">標準</button>
+            <button type="button" data-width="7.5" onclick="setPenWidth(7.5)" class="pen-width-btn px-2 py-1 rounded text-xs font-bold text-slate-400 hover:text-white transition">太</button>
+        </div>
+        <div class="flex items-center gap-2">
+            <span class="text-[11px] font-bold text-slate-300 mr-0.5">色:</span>
+            <button type="button" data-color="#ffffff" onclick="setPenColor('#ffffff')" class="pen-color-btn w-6 h-6 rounded-full bg-white border-2 border-amber-400 scale-110 transition"></button>
+            <button type="button" data-color="#facc15" onclick="setPenColor('#facc15')" class="pen-color-btn w-6 h-6 rounded-full bg-yellow-400 border-2 border-transparent transition"></button>
+            <button type="button" data-color="#ef4444" onclick="setPenColor('#ef4444')" class="pen-color-btn w-6 h-6 rounded-full bg-red-500 border-2 border-transparent transition"></button>
+            <button type="button" data-color="#38bdf8" onclick="setPenColor('#38bdf8')" class="pen-color-btn w-6 h-6 rounded-full bg-sky-400 border-2 border-transparent transition"></button>
+            <button type="button" data-color="#0f172a" onclick="setPenColor('#0f172a')" class="pen-color-btn w-6 h-6 rounded-full bg-slate-900 border-2 border-slate-400 transition"></button>
+        </div>
+    </div>
+
+    <!-- 道具（練習マーカー）パレットポップオーバー -->
+    <div id="props-popover" class="hidden fixed z-50 bg-slate-800 border border-slate-600 rounded-xl p-2.5 shadow-2xl w-64">
+        <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold text-orange-300 flex items-center gap-1">
+                <i class="fa-solid fa-shapes"></i>練習道具・マーカー
+            </span>
+            <button type="button" onclick="clearAllProps()" class="text-[10px] font-bold text-slate-400 hover:text-rose-400 transition">全消去</button>
+        </div>
+        <div class="grid grid-cols-4 gap-1.5">
+            <button type="button" onclick="addPropItem('cone-orange')" class="flex flex-col items-center gap-1 p-1.5 rounded-lg bg-slate-900/80 hover:bg-slate-700 border border-slate-700 transition" title="コーン（オレンジ）">
+                <svg viewBox="0 0 36 36" class="w-6 h-6">
+                    <polygon points="18,4 30,28 6,28" fill="#f97316" stroke="#ffffff" stroke-width="2" stroke-linejoin="round" />
+                    <rect x="4" y="27" width="28" height="4" rx="2" fill="#ea580c" stroke="#ffffff" stroke-width="1.5" />
+                    <line x1="12" y1="18" x2="24" y2="18" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" />
+                </svg>
+                <span class="text-[9px] font-bold text-slate-200">コーン</span>
+            </button>
+            <button type="button" onclick="addPropItem('cone-yellow')" class="flex flex-col items-center gap-1 p-1.5 rounded-lg bg-slate-900/80 hover:bg-slate-700 border border-slate-700 transition" title="コーン（黄）">
+                <svg viewBox="0 0 36 36" class="w-6 h-6">
+                    <polygon points="18,4 30,28 6,28" fill="#facc15" stroke="#1e293b" stroke-width="2" stroke-linejoin="round" />
+                    <rect x="4" y="27" width="28" height="4" rx="2" fill="#eab308" stroke="#1e293b" stroke-width="1.5" />
+                    <line x1="12" y1="18" x2="24" y2="18" stroke="#1e293b" stroke-width="2.5" stroke-linecap="round" />
+                </svg>
+                <span class="text-[9px] font-bold text-slate-200">コーン黄</span>
+            </button>
+            <button type="button" onclick="addPropItem('disc-sky')" class="flex flex-col items-center gap-1 p-1.5 rounded-lg bg-slate-900/80 hover:bg-slate-700 border border-slate-700 transition" title="マーカーディスク">
+                <svg viewBox="0 0 36 36" class="w-6 h-6">
+                    <ellipse cx="18" cy="20" rx="13" ry="8" fill="#38bdf8" stroke="#ffffff" stroke-width="2" />
+                    <ellipse cx="18" cy="18" rx="4.5" ry="2.5" fill="#0284c7" stroke="#ffffff" stroke-width="1.5" />
+                </svg>
+                <span class="text-[9px] font-bold text-slate-200">ディスク</span>
+            </button>
+            <button type="button" onclick="addPropItem('ball')" class="flex flex-col items-center gap-1 p-1.5 rounded-lg bg-slate-900/80 hover:bg-slate-700 border border-slate-700 transition" title="追加のボール">
+                <svg viewBox="0 0 36 36" class="w-6 h-6">
+                    <circle cx="18" cy="18" r="13" fill="#ea580c" stroke="#1e293b" stroke-width="2" />
+                    <line x1="18" y1="5" x2="18" y2="31" stroke="#1e293b" stroke-width="1.8" />
+                    <line x1="5" y1="18" x2="31" y2="18" stroke="#1e293b" stroke-width="1.8" />
+                </svg>
+                <span class="text-[9px] font-bold text-slate-200">ボール</span>
+            </button>
+            <button type="button" onclick="addPropItem('star')" class="flex flex-col items-center gap-1 p-1.5 rounded-lg bg-slate-900/80 hover:bg-slate-700 border border-slate-700 transition" title="ターゲット（★）">
+                <span class="text-lg leading-6 text-yellow-400">★</span>
+                <span class="text-[9px] font-bold text-slate-200">狙い</span>
+            </button>
+            <button type="button" onclick="addPropItem('cross')" class="flex flex-col items-center gap-1 p-1.5 rounded-lg bg-slate-900/80 hover:bg-slate-700 border border-slate-700 transition" title="NG・禁止マーク（×）">
+                <span class="text-lg leading-6 font-black text-rose-500">✕</span>
+                <span class="text-[9px] font-bold text-slate-200">NG印</span>
+            </button>
+            <button type="button" onclick="addPropItem('num-1')" class="flex flex-col items-center gap-1 p-1.5 rounded-lg bg-slate-900/80 hover:bg-slate-700 border border-slate-700 transition" title="順番スタンプ ①">
+                <span class="w-6 h-6 rounded-full bg-slate-950 border-2 border-emerald-400 text-emerald-300 text-xs font-black flex items-center justify-center">1</span>
+                <span class="text-[9px] font-bold text-slate-200">順番①</span>
+            </button>
+            <button type="button" onclick="addPropItem('num-2')" class="flex flex-col items-center gap-1 p-1.5 rounded-lg bg-slate-900/80 hover:bg-slate-700 border border-slate-700 transition" title="順番スタンプ ②">
+                <span class="w-6 h-6 rounded-full bg-slate-950 border-2 border-sky-400 text-sky-300 text-xs font-black flex items-center justify-center">2</span>
+                <span class="text-[9px] font-bold text-slate-200">順番②</span>
+            </button>
+            <button type="button" onclick="addPropItem('num-3')" class="flex flex-col items-center gap-1 p-1.5 rounded-lg bg-slate-900/80 hover:bg-slate-700 border border-slate-700 transition" title="順番スタンプ ③">
+                <span class="w-6 h-6 rounded-full bg-slate-950 border-2 border-amber-400 text-amber-300 text-xs font-black flex items-center justify-center">3</span>
+                <span class="text-[9px] font-bold text-slate-200">順番③</span>
+            </button>
+            <button type="button" onclick="addPropItem('num-4')" class="flex flex-col items-center gap-1 p-1.5 rounded-lg bg-slate-900/80 hover:bg-slate-700 border border-slate-700 transition" title="順番スタンプ ④">
+                <span class="w-6 h-6 rounded-full bg-slate-950 border-2 border-purple-400 text-purple-300 text-xs font-black flex items-center justify-center">4</span>
+                <span class="text-[9px] font-bold text-slate-200">順番④</span>
+            </button>
+            <button type="button" onclick="addPropItem('num-5')" class="flex flex-col items-center gap-1 p-1.5 rounded-lg bg-slate-900/80 hover:bg-slate-700 border border-slate-700 transition" title="順番スタンプ ⑤">
+                <span class="w-6 h-6 rounded-full bg-slate-950 border-2 border-rose-400 text-rose-300 text-xs font-black flex items-center justify-center">5</span>
+                <span class="text-[9px] font-bold text-slate-200">順番⑤</span>
+            </button>
+        </div>
+        <p class="text-[10px] text-slate-400 mt-2 leading-tight">※タップでコート中央に出現。不要な道具は<strong class="text-slate-200">0.6秒長押し</strong>で消去できます。</p>
+    </div>
+
+    <!-- 個別選手名編集モーダル（2秒長押し） -->
+    <div id="name-edit-modal" class="fixed inset-0 bg-black/65 backdrop-blur-xs hidden items-center justify-center z-50 p-4">
+        <div class="bg-slate-800 border border-slate-600 rounded-2xl w-full max-w-sm p-4 shadow-2xl">
+            <div class="flex items-center gap-2 mb-3">
+                <span id="modal-player-badge" class="w-4 h-4 rounded-full border-2 border-white shrink-0"></span>
+                <h3 id="modal-player-title" class="text-sm font-bold text-white">生徒名の入力</h3>
+            </div>
+            <input type="text" id="input-player-name" maxlength="10" placeholder="生徒名を入力（空欄で無地アイコン）"
+                class="w-full px-3.5 py-2 bg-slate-900 border border-slate-600 rounded-xl text-sm text-white font-bold focus:outline-none focus:border-indigo-400 mb-3">
+            <div class="flex justify-between gap-2">
+                <button type="button" onclick="clearSinglePlayerName()" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-700 hover:bg-rose-600 text-slate-200 hover:text-white transition">
+                    名前を消す
+                </button>
+                <div class="flex gap-2">
+                    <button type="button" onclick="closeEditModal()" class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-700 hover:bg-slate-600 text-slate-200">
+                        キャンセル
+                    </button>
+                    <button type="button" onclick="saveSinglePlayerName()" class="px-4 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white shadow">
+                        決定
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 名簿一覧（コート5名＋ベンチ5名 一括編集・登録）モーダル -->
+    <div id="roster-modal" class="fixed inset-0 bg-black/65 backdrop-blur-xs hidden items-center justify-center z-50 p-3 sm:p-4">
+        <div class="bg-slate-800 border border-slate-600 rounded-2xl w-full max-w-3xl max-h-[90vh] flex flex-col shadow-2xl">
+            <div class="p-3.5 sm:p-4 border-b border-slate-700 flex items-center justify-between">
+                <h3 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-users-gear text-indigo-400"></i>
+                    生徒名簿の入力・登録（コート5名＋ベンチ5名）
+                </h3>
+                <button onclick="closeRosterModal()" class="text-slate-400 hover:text-white text-xl">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="p-3 bg-slate-900/90 border-b border-slate-700 space-y-2">
+                <div class="flex gap-2">
+                    <input type="text" id="input-roster-preset-name" maxlength="20" placeholder="名簿タイトル（例：2年A組 1班vs2班）"
+                        class="flex-1 px-3 py-1.5 bg-slate-800 border border-slate-600 rounded-lg text-xs text-white font-bold focus:outline-none focus:border-indigo-400">
+                    <button type="button" onclick="saveRosterPreset()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white shrink-0">
+                        <i class="fa-solid fa-plus mr-1"></i>現在の入力を名簿登録
+                    </button>
+                </div>
+                <div id="roster-presets-container" class="flex flex-wrap gap-1.5 items-center"></div>
+            </div>
+
+            <div class="p-3.5 sm:p-4 overflow-y-auto grid grid-cols-1 md:grid-cols-2 gap-4 flex-1">
+                <div class="bg-slate-900/70 border border-slate-700 rounded-xl p-3 space-y-2">
+                    <div class="flex items-center justify-between pb-1.5 border-b border-slate-700">
+                        <div id="roster-ally-header" class="text-xs font-bold text-white flex items-center gap-1.5">青チーム（左 / 下）</div>
+                        <button type="button" onclick="clearTeamNames('ally')" class="text-[11px] font-bold text-slate-400 hover:text-rose-400">全クリア</button>
+                    </div>
+                    <div id="roster-ally-list" class="space-y-1.5"></div>
+                    <div class="pt-2 border-t border-slate-800">
+                        <div class="text-[11px] font-bold text-amber-300 mb-1.5">ベンチ控え（#6〜#10）</div>
+                        <div id="roster-ally-bench-list" class="space-y-1.5"></div>
+                    </div>
+                </div>
+
+                <div class="bg-slate-900/70 border border-slate-700 rounded-xl p-3 space-y-2">
+                    <div class="flex items-center justify-between pb-1.5 border-b border-slate-700">
+                        <div id="roster-enemy-header" class="text-xs font-bold text-white flex items-center gap-1.5">赤チーム（右 / 上）</div>
+                        <button type="button" onclick="clearTeamNames('enemy')" class="text-[11px] font-bold text-slate-400 hover:text-rose-400">全クリア</button>
+                    </div>
+                    <div id="roster-enemy-list" class="space-y-1.5"></div>
+                    <div class="pt-2 border-t border-slate-800">
+                        <div class="text-[11px] font-bold text-amber-300 mb-1.5">ベンチ控え（#6〜#10）</div>
+                        <div id="roster-enemy-bench-list" class="space-y-1.5"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="p-3.5 sm:p-4 border-t border-slate-700 flex justify-between items-center gap-2 bg-slate-800/90 rounded-b-2xl">
+                <span id="roster-toast-msg" class="text-xs font-bold text-emerald-400"></span>
+                <div class="flex gap-2">
+                    <button onclick="closeRosterModal()" class="px-4 py-2 rounded-xl text-sm font-bold bg-slate-700 hover:bg-slate-600 text-slate-200">
+                        キャンセル
+                    </button>
+                    <button onclick="saveRosterNames()" class="px-6 py-2 rounded-xl text-sm font-bold bg-indigo-600 hover:bg-indigo-500 text-white shadow">
+                        反映する
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 作戦メモ（盤面の保存・呼び出し）モーダル -->
+    <div id="tactics-modal" class="fixed inset-0 bg-black/65 backdrop-blur-xs hidden items-center justify-center z-50 p-4">
+        <div class="bg-slate-800 border border-slate-600 rounded-2xl w-full max-w-xl max-h-[85vh] flex flex-col shadow-2xl">
+            <div class="p-4 border-b border-slate-700 flex items-center justify-between">
+                <h3 class="text-lg font-bold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-bookmark text-emerald-400"></i>
+                    作戦メモ（盤面の保存・呼び出し）
+                </h3>
+                <button onclick="closeTacticsModal()" class="text-slate-400 hover:text-white text-xl">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="p-4 bg-slate-900/80 border-b border-slate-700">
+                <label class="block text-xs font-bold text-emerald-300 mb-1.5">現在のコート状態（配置・生徒名・線・残像）に名前をつけて保存</label>
+                <div class="flex gap-2">
+                    <input type="text" id="input-tactic-title" maxlength="25" placeholder="例：ピック＆ロール、2-3ゾーンの攻め方"
+                        class="flex-1 px-3.5 py-2 bg-slate-800 border border-slate-600 rounded-xl text-sm text-white font-bold focus:outline-none focus:border-emerald-400">
+                    <button onclick="saveCurrentTacticMemo()" class="px-4 py-2 rounded-xl text-sm font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow transition shrink-0">
+                        <i class="fa-solid fa-floppy-disk mr-1"></i>保存
+                    </button>
+                </div>
+                <p id="tactics-toast-msg" class="text-xs font-bold text-emerald-400 mt-1.5 min-h-[16px]"></p>
+            </div>
+
+            <div id="tactics-saved-list" class="p-4 overflow-y-auto space-y-2.5 flex-1"></div>
+
+            <div class="p-3.5 border-t border-slate-700 flex flex-wrap items-center justify-between gap-2 bg-slate-800/90 rounded-b-2xl">
+                <div class="flex items-center gap-2">
+                    <button onclick="exportAllBoardData()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-700 hover:bg-slate-600 text-slate-200 border border-slate-600 transition" title="保存した作戦メモと名簿をファイルに書き出して保管">
+                        <i class="fa-solid fa-download mr-1"></i>ファイル保存
+                    </button>
+                    <label class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-700 hover:bg-slate-600 text-slate-200 border border-slate-600 transition cursor-pointer" title="以前書き出したファイルを読み込む">
+                        <i class="fa-solid fa-upload mr-1"></i>ファイル読込
+                        <input type="file" id="import-board-file" accept=".json" onchange="importAllBoardData(event)" class="hidden">
+                    </label>
+                </div>
+                <button onclick="closeTacticsModal()" class="px-5 py-2 rounded-xl text-sm font-bold bg-slate-700 hover:bg-slate-600 text-white">
+                    閉じる
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * バスケットボール作戦ボード アプリケーション全体ロジック（5人制＋ベンチ5名・半面中心設計）
+         */
+        const UNIFORM_PALETTE = [
+            { key: 'red',    label: '赤', fp: '#EF4444' },
+            { key: 'blue',   label: '青', fp: '#2563EB' },
+            { key: 'yellow', label: '黄', fp: '#FACC15' },
+            { key: 'green',  label: '緑', fp: '#065F46' },
+            { key: 'white',  label: '白', fp: '#FFFFFF' }
+        ];
+
+        const COURT_PLAYER_COUNT = 5;
+        const BENCH_COUNT = 5;
+
+        const state = {
+            courtMode: 'half-top',
+            allyColorKey: 'blue',
+            enemyColorKey: 'red',
+            colorPickerTeam: null,
+            allyFormation: '5-out',
+            enemyFormation: 'man-to-man',
+            toolMode: 'move',
+            penColor: '#ffffff',
+            penWidth: 4.5,
+            players: [],
+            benchPlayers: {
+                ally: Array(BENCH_COUNT).fill(''),
+                enemy: Array(BENCH_COUNT).fill('')
+            },
+            showBenchTray: false,
+            showQuickMemo: false,
+            quickMemoBody: '',
+            ball: { x: 50, y: 74 },
+            drawStrokes: [],
+            ghostTrails: [],
+            activeGhostDraft: null,
+            ghostArmedPlayerId: null,
+            selectedPlayerIds: [],
+            isBallSelected: false,
+            props: [],
+            editingPlayerId: null,
+            savedTactics: [],
+            savedRosters: [],
+            undoHistory: []
+        };
+
+        /**
+         * バスケットボール フォーメーション初期座標（0〜100%相対座標）
+         * インデックス順：0:#1(PG), 1:#2(SG), 2:#3(SF), 3:#4(PF), 4:#5(C)
+         */
+        const FORMATIONS = {
+            full: {
+                ally: {
+                    '5-out': [
+                        [67, 50], // #1 トップ
+                        [73, 18], // #2 左ウイング
+                        [73, 82], // #3 右ウイング
+                        [91, 9],  // #4 右コーナー
+                        [91, 91]  // #5 左コーナー
+                    ],
+                    '4-out-1-in': [
+                        [67, 50], // #1 トップ
+                        [74, 16], // #2 左ウイング
+                        [74, 84], // #3 右ウイング
+                        [91, 10], // #4 左コーナー
+                        [87, 62]  // #5 インサイド（ローポスト）
+                    ],
+                    'horns': [
+                        [67, 50], // #1 トップ
+                        [91, 10], // #2 左コーナー
+                        [91, 90], // #3 右コーナー
+                        [77, 36], // #4 左エルボー
+                        [77, 64]  // #5 右エルボー
+                    ],
+                    'man-to-man': [
+                        [28, 50], // #1
+                        [23, 22], // #2
+                        [23, 78], // #3
+                        [11, 28], // #4
+                        [11, 72]  // #5
+                    ],
+                    '2-3-zone': [
+                        [24, 34], // #1 前列左
+                        [24, 66], // #2 前列右
+                        [11, 18], // #3 後列左
+                        [11, 82], // #4 後列右
+                        [10, 50]  // #5 後列中央（ゴール下）
+                    ],
+                    '3-2-zone': [
+                        [25, 50], // #1 前列中央
+                        [22, 18], // #2 前列左
+                        [22, 82], // #3 前列右
+                        [11, 32], // #4 後列左
+                        [11, 68]  // #5 後列右
+                    ]
+                },
+                enemy: {
+                    'man-to-man': [
+                        [72, 50],
+                        [77, 78],
+                        [77, 22],
+                        [89, 72],
+                        [89, 28]
+                    ],
+                    '2-3-zone': [
+                        [76, 66],
+                        [76, 34],
+                        [89, 82],
+                        [89, 18],
+                        [90, 50]
+                    ],
+                    '3-2-zone': [
+                        [75, 50],
+                        [78, 82],
+                        [78, 18],
+                        [89, 68],
+                        [89, 32]
+                    ],
+                    '5-out': [
+                        [33, 50],
+                        [27, 82],
+                        [27, 18],
+                        [9, 91],
+                        [9, 9]
+                    ],
+                    '4-out-1-in': [
+                        [33, 50],
+                        [26, 84],
+                        [26, 16],
+                        [9, 90],
+                        [13, 38]
+                    ],
+                    'horns': [
+                        [33, 50],
+                        [9, 90],
+                        [9, 10],
+                        [23, 64],
+                        [23, 36]
+                    ]
+                }
+            },
+            'half-top': {
+                // 上側ゴールへ攻める半面（ally＝攻撃・下側、enemy＝守備・上側）
+                ally: {
+                    '5-out': [
+                        [50, 74], // #1 トップ
+                        [16, 56], // #2 左ウイング
+                        [84, 56], // #3 右ウイング
+                        [9, 20],  // #4 左コーナー
+                        [91, 20]  // #5 右コーナー
+                    ],
+                    '4-out-1-in': [
+                        [50, 74], // #1 トップ
+                        [15, 54], // #2 左ウイング
+                        [85, 54], // #3 右ウイング
+                        [10, 20], // #4 左コーナー
+                        [62, 28]  // #5 ローポスト
+                    ],
+                    'horns': [
+                        [50, 74], // #1 トップ
+                        [10, 20], // #2 左コーナー
+                        [90, 20], // #3 右コーナー
+                        [35, 48], // #4 左エルボー
+                        [65, 48]  // #5 右エルボー
+                    ],
+                    'man-to-man': [
+                        [50, 86],
+                        [24, 82],
+                        [76, 82],
+                        [32, 72],
+                        [68, 72]
+                    ],
+                    '2-3-zone': [
+                        [35, 76],
+                        [65, 76],
+                        [20, 88],
+                        [80, 88],
+                        [50, 88]
+                    ],
+                    '3-2-zone': [
+                        [50, 74],
+                        [20, 78],
+                        [80, 78],
+                        [34, 88],
+                        [66, 88]
+                    ]
+                },
+                enemy: {
+                    'man-to-man': [
+                        [50, 62], // #1 マーク
+                        [22, 48], // #2 マーク
+                        [78, 48], // #3 マーク
+                        [22, 22], // #4 マーク
+                        [78, 22]  // #5 マーク
+                    ],
+                    '2-3-zone': [
+                        [35, 50], // #1 前列左
+                        [65, 50], // #2 前列右
+                        [20, 22], // #3 後列左
+                        [80, 22], // #4 後列右
+                        [50, 19]  // #5 後列中央（ゴール下）
+                    ],
+                    '3-2-zone': [
+                        [50, 52], // #1 前列中央
+                        [20, 44], // #2 前列左
+                        [80, 44], // #3 前列右
+                        [34, 22], // #4 後列左
+                        [66, 22]  // #5 後列右
+                    ],
+                    '5-out': [
+                        [50, 62],
+                        [18, 48],
+                        [82, 48],
+                        [12, 22],
+                        [88, 22]
+                    ],
+                    '4-out-1-in': [
+                        [50, 62],
+                        [18, 48],
+                        [82, 48],
+                        [12, 22],
+                        [58, 26]
+                    ],
+                    'horns': [
+                        [50, 62],
+                        [12, 22],
+                        [88, 22],
+                        [35, 42],
+                        [65, 42]
+                    ]
+                }
+            },
+            'half-bottom': {
+                // 下側ゴールを守る半面（ally＝守備・下側、enemy＝攻撃・上側）
+                ally: {
+                    'man-to-man': [
+                        [50, 38],
+                        [22, 52],
+                        [78, 52],
+                        [22, 78],
+                        [78, 78]
+                    ],
+                    '2-3-zone': [
+                        [35, 50],
+                        [65, 50],
+                        [20, 78],
+                        [80, 78],
+                        [50, 81]
+                    ],
+                    '3-2-zone': [
+                        [50, 48],
+                        [20, 56],
+                        [80, 56],
+                        [34, 78],
+                        [66, 78]
+                    ],
+                    '5-out': [
+                        [50, 38],
+                        [18, 52],
+                        [82, 52],
+                        [12, 78],
+                        [88, 78]
+                    ],
+                    '4-out-1-in': [
+                        [50, 38],
+                        [18, 52],
+                        [82, 52],
+                        [12, 78],
+                        [42, 74]
+                    ],
+                    'horns': [
+                        [50, 38],
+                        [12, 78],
+                        [88, 78],
+                        [35, 58],
+                        [65, 58]
+                    ]
+                },
+                enemy: {
+                    '5-out': [
+                        [50, 26],
+                        [84, 44],
+                        [16, 44],
+                        [91, 80],
+                        [9, 80]
+                    ],
+                    '4-out-1-in': [
+                        [50, 26],
+                        [85, 46],
+                        [15, 46],
+                        [90, 80],
+                        [38, 72]
+                    ],
+                    'horns': [
+                        [50, 26],
+                        [90, 80],
+                        [10, 80],
+                        [65, 52],
+                        [35, 52]
+                    ],
+                    'man-to-man': [
+                        [50, 14],
+                        [76, 18],
+                        [24, 18],
+                        [68, 28],
+                        [32, 28]
+                    ],
+                    '2-3-zone': [
+                        [65, 24],
+                        [35, 24],
+                        [80, 12],
+                        [20, 12],
+                        [50, 12]
+                    ],
+                    '3-2-zone': [
+                        [50, 26],
+                        [80, 22],
+                        [20, 22],
+                        [66, 12],
+                        [34, 12]
+                    ]
+                }
+            }
+        };
+
+        function initPlayersData() {
+            state.players = [];
+            ['ally', 'enemy'].forEach(team => {
+                for (let i = 0; i < COURT_PLAYER_COUNT; i++) {
+                    state.players.push({
+                        id: `${team}-${i}`,
+                        team,
+                        index: i,
+                        role: 'FP',
+                        name: '',
+                        x: 50,
+                        y: 50
+                    });
+                }
+            });
+            state.benchPlayers = {
+                ally: Array(BENCH_COUNT).fill(''),
+                enemy: Array(BENCH_COUNT).fill('')
+            };
+            applyTeamPositions('ally');
+            applyTeamPositions('enemy');
+            resetBallPosition();
+        }
+
+        function applyTeamPositions(team) {
+            const formation = team === 'ally' ? state.allyFormation : state.enemyFormation;
+            state.players = state.players.filter(p => !(p.team === team && p.isExtra));
+            if (formation === 'none') return;
+
+            const modeKey = state.courtMode === 'half' ? 'half-top' : state.courtMode;
+            const modeTable = FORMATIONS[modeKey]?.[team];
+            const fallbackKey = team === 'ally' ? '5-out' : 'man-to-man';
+            const coords = modeTable?.[formation] || modeTable?.[fallbackKey];
+            if (!coords) return;
+
+            state.players
+                .filter(p => p.team === team)
+                .forEach(p => {
+                    const pt = coords[p.index] || [50, 50];
+                    p.x = pt[0];
+                    p.y = pt[1];
+                });
+        }
+
+        function createBoardSnapshot() {
+            return {
+                players: JSON.parse(JSON.stringify(state.players)),
+                benchPlayers: JSON.parse(JSON.stringify(state.benchPlayers)),
+                ball: { ...state.ball },
+                drawStrokes: JSON.parse(JSON.stringify(state.drawStrokes)),
+                ghostTrails: JSON.parse(JSON.stringify(state.ghostTrails)),
+                props: JSON.parse(JSON.stringify(state.props))
+            };
+        }
+
+        function pushUndoHistory(snapshot = null) {
+            const snap = snapshot || createBoardSnapshot();
+            state.undoHistory.push(snap);
+            if (state.undoHistory.length > 40) {
+                state.undoHistory.shift();
+            }
+        }
+
+        function resetBallPosition() {
+            if (state.courtMode === 'full') {
+                state.ball = { x: 64, y: 50 };
+            } else if (state.courtMode === 'half-bottom') {
+                state.ball = { x: 50, y: 29 };
+            } else {
+                state.ball = { x: 50, y: 71 };
+            }
+        }
+
+        function changeTeamFormation(team, formation) {
+            pushUndoHistory();
+            if (team === 'ally') {
+                state.allyFormation = formation;
+            } else {
+                state.enemyFormation = formation;
+            }
+            state.selectedPlayerIds = [];
+            state.isBallSelected = false;
+            applyTeamPositions(team);
+            renderTokens();
+        }
+
+        function resizePitch() {
+            const mainEl = document.getElementById('main-stage');
+            const wrapper = document.getElementById('pitch-wrapper');
+            if (!mainEl || !wrapper) return;
+
+            const isMdUp = window.innerWidth >= 768;
+            let benchReserveW = 0;
+            let benchReserveH = 0;
+            if (state.showBenchTray) {
+                if (isMdUp) {
+                    benchReserveW = 148;
+                } else {
+                    benchReserveH = 116;
+                }
+            }
+
+            const availW = Math.max(240, mainEl.clientWidth - 10 - benchReserveW);
+            const availH = Math.max(180, mainEl.clientHeight - 10 - benchReserveH);
+
+            // 公式バスケットボールコート比率：全面 28m×15m (約1.867)、半面 15m×14m (約1.071)
+            const targetRatio = state.courtMode === 'full' ? (28 / 15) : (15 / 14);
+
+            let width = availW;
+            let height = width / targetRatio;
+
+            if (height > availH) {
+                height = availH;
+                width = height * targetRatio;
+            }
+
+            const finalW = Math.floor(width);
+            const finalH = Math.floor(height);
+            wrapper.style.width = `${finalW}px`;
+            wrapper.style.height = `${finalH}px`;
+
+            updateResponsiveTokenScale(finalW, finalH);
+            syncAllCanvases();
+        }
+
+        function updateResponsiveTokenScale(pitchW, pitchH) {
+            const root = document.documentElement;
+            if (!root) return;
+
+            const refSpan = state.courtMode === 'full' ? pitchW : pitchW * 1.35;
+            const tokenSize = Math.round(Math.max(24, Math.min(44, refSpan * 0.042)));
+            const hitSize = Math.max(40, tokenSize + 12);
+            const borderW = tokenSize <= 26 ? 2 : 2.5;
+            const ringHold = tokenSize + 18;
+            const ringArmed = tokenSize + 13;
+            const ringSelect = tokenSize + 11;
+            const nameFont = tokenSize <= 25 ? 9 : (tokenSize <= 31 ? 10 : 11);
+
+            root.style.setProperty('--token-size', `${tokenSize}px`);
+            root.style.setProperty('--token-hit-size', `${hitSize}px`);
+            root.style.setProperty('--token-border', `${borderW}px`);
+            root.style.setProperty('--ring-hold-size', `${ringHold}px`);
+            root.style.setProperty('--ring-armed-size', `${ringArmed}px`);
+            root.style.setProperty('--ring-select-size', `${ringSelect}px`);
+            root.style.setProperty('--name-font-size', `${nameFont}px`);
+        }
+
+        function syncAllCanvases() {
+            const wrapper = document.getElementById('pitch-wrapper');
+            const drawCanvas = document.getElementById('draw-canvas');
+            const trailCanvas = document.getElementById('trail-canvas');
+            if (!wrapper || !drawCanvas || !trailCanvas) return;
+
+            const rect = wrapper.getBoundingClientRect();
+            if (rect.width > 0 && rect.height > 0) {
+                const dpr = window.devicePixelRatio || 1;
+                const w = Math.round(rect.width * dpr);
+                const h = Math.round(rect.height * dpr);
+
+                drawCanvas.width = w;
+                drawCanvas.height = h;
+                trailCanvas.width = w;
+                trailCanvas.height = h;
+
+                redrawDrawCanvas();
+                redrawTrailCanvas();
+            }
+        }
+
+        /**
+         * 公式バスケットボールコート線描画（FIBA規格比率）
+         * 全面：28m × 15m（viewBox 0 0 1120 600 / 1m = 40px）
+         * 半面：15m × 14m（viewBox 0 0 600 560 / 1m = 40px）
+         */
+        function renderPitchLines() {
+            const svg = document.getElementById('pitch-svg');
+            const wrapper = document.getElementById('pitch-wrapper');
+            if (!svg || !wrapper) return;
+
+            if (state.courtMode === 'full') {
+                wrapper.classList.remove('pitch-court-half');
+                wrapper.classList.add('pitch-court-full');
+                svg.setAttribute('viewBox', '0 0 1120 600');
+                svg.innerHTML = `
+                    <!-- ペイントエリア（制限区域）の淡い着色 -->
+                    <rect x="20" y="202" width="232" height="196" fill="rgba(180, 83, 9, 0.24)" />
+                    <rect x="868" y="202" width="232" height="196" fill="rgba(180, 83, 9, 0.24)" />
+                    <circle cx="560" cy="300" r="72" fill="rgba(180, 83, 9, 0.18)" />
+
+                    <g stroke="rgba(255,255,255,0.92)" stroke-width="3.2" fill="none">
+                        <!-- 外周サイドライン・エンドライン -->
+                        <rect x="20" y="20" width="1080" height="560" />
+                        <!-- センターライン ＆ センターサークル -->
+                        <line x1="560" y1="20" x2="560" y2="580" />
+                        <circle cx="560" cy="300" r="72" />
+
+                        <!-- 左側コート -->
+                        <!-- 制限区域（ペイントエリア：5.8m × 4.9m） -->
+                        <rect x="20" y="202" width="232" height="196" />
+                        <!-- フリースローサークル（半径1.8m） -->
+                        <path d="M 252 228 A 72 72 0 0 1 252 372" />
+                        <path d="M 252 228 A 72 72 0 0 0 252 372" stroke-dasharray="10 8" />
+                        <!-- 3ポイントライン（コーナー直線＋半径6.75m円弧） -->
+                        <path d="M 20 56 L 198.6 56 A 270 270 0 0 1 198.6 544 L 20 544" />
+                        <!-- ノーチャージセミサークル（半径1.25m） -->
+                        <path d="M 68 250 L 83 250 A 50 50 0 0 1 83 350 L 68 350" stroke-width="2.5" />
+                        <!-- バックボード ＆ ゴールリング -->
+                        <line x1="68" y1="264" x2="68" y2="336" stroke-width="4.5" />
+                        <circle cx="83" cy="300" r="10" stroke="#f97316" stroke-width="3" fill="rgba(249,115,22,0.25)" />
+
+                        <!-- 右側コート -->
+                        <!-- 制限区域（ペイントエリア） -->
+                        <rect x="868" y="202" width="232" height="196" />
+                        <!-- フリースローサークル -->
+                        <path d="M 868 228 A 72 72 0 0 0 868 372" />
+                        <path d="M 868 228 A 72 72 0 0 1 868 372" stroke-dasharray="10 8" />
+                        <!-- 3ポイントライン -->
+                        <path d="M 1100 56 L 921.4 56 A 270 270 0 0 0 921.4 544 L 1100 544" />
+                        <!-- ノーチャージセミサークル -->
+                        <path d="M 1052 250 L 1037 250 A 50 50 0 0 0 1037 350 L 1052 350" stroke-width="2.5" />
+                        <!-- バックボード ＆ ゴールリング -->
+                        <line x1="1052" y1="264" x2="1052" y2="336" stroke-width="4.5" />
+                        <circle cx="1037" cy="300" r="10" stroke="#f97316" stroke-width="3" fill="rgba(249,115,22,0.25)" />
+                    </g>
+                `;
+            } else if (state.courtMode === 'half-bottom') {
+                wrapper.classList.remove('pitch-court-full');
+                wrapper.classList.add('pitch-court-half');
+                svg.setAttribute('viewBox', '0 0 600 560');
+                svg.innerHTML = `
+                    <!-- ペイントエリア ＆ ハーフサークル着色 -->
+                    <rect x="202" y="308" width="196" height="232" fill="rgba(180, 83, 9, 0.24)" />
+                    <path d="M 228 20 A 72 72 0 0 0 372 20 Z" fill="rgba(180, 83, 9, 0.18)" />
+
+                    <g stroke="rgba(255,255,255,0.92)" stroke-width="3.2" fill="none">
+                        <!-- 外周枠 -->
+                        <rect x="20" y="20" width="560" height="520" />
+                        <!-- ハーフライン上のセンターサークル半円 -->
+                        <path d="M 228 20 A 72 72 0 0 0 372 20" />
+                        <!-- 制限区域（ペイントエリア） -->
+                        <rect x="202" y="308" width="196" height="232" />
+                        <!-- フリースローサークル -->
+                        <path d="M 228 308 A 72 72 0 0 1 372 308" />
+                        <path d="M 228 308 A 72 72 0 0 0 372 308" stroke-dasharray="10 8" />
+                        <!-- リバウンドレーン目盛り -->
+                        <line x1="194" y1="470" x2="202" y2="470" />
+                        <line x1="194" y1="436" x2="202" y2="436" />
+                        <line x1="194" y1="398" x2="202" y2="398" />
+                        <line x1="194" y1="362" x2="202" y2="362" />
+                        <line x1="398" y1="470" x2="406" y2="470" />
+                        <line x1="398" y1="436" x2="406" y2="436" />
+                        <line x1="398" y1="398" x2="406" y2="398" />
+                        <line x1="398" y1="362" x2="406" y2="362" />
+                        <!-- 3ポイントライン -->
+                        <path d="M 56 540 L 56 361.4 A 270 270 0 0 1 544 361.4 L 544 540" />
+                        <!-- ノーチャージセミサークル -->
+                        <path d="M 250 492 L 250 477 A 50 50 0 0 1 350 477 L 350 492" stroke-width="2.5" />
+                        <!-- バックボード ＆ ゴールリング -->
+                        <line x1="264" y1="492" x2="336" y2="492" stroke-width="4.5" />
+                        <circle cx="300" cy="477" r="10" stroke="#f97316" stroke-width="3" fill="rgba(249,115,22,0.25)" />
+                    </g>
+                `;
+            } else {
+                // half-top（デフォルト：上側ゴールに向かって攻める半面）
+                wrapper.classList.remove('pitch-court-full');
+                wrapper.classList.add('pitch-court-half');
+                svg.setAttribute('viewBox', '0 0 600 560');
+                svg.innerHTML = `
+                    <!-- ペイントエリア ＆ ハーフサークル着色 -->
+                    <rect x="202" y="20" width="196" height="232" fill="rgba(180, 83, 9, 0.24)" />
+                    <path d="M 228 540 A 72 72 0 0 1 372 540 Z" fill="rgba(180, 83, 9, 0.18)" />
+
+                    <g stroke="rgba(255,255,255,0.92)" stroke-width="3.2" fill="none">
+                        <!-- 外周枠 -->
+                        <rect x="20" y="20" width="560" height="520" />
+                        <!-- ハーフライン上のセンターサークル半円 -->
+                        <path d="M 228 540 A 72 72 0 0 1 372 540" />
+                        <!-- 制限区域（ペイントエリア） -->
+                        <rect x="202" y="20" width="196" height="232" />
+                        <!-- フリースローサークル -->
+                        <path d="M 228 252 A 72 72 0 0 0 372 252" />
+                        <path d="M 228 252 A 72 72 0 0 1 372 252" stroke-dasharray="10 8" />
+                        <!-- リバウンドレーン目盛り -->
+                        <line x1="194" y1="90" x2="202" y2="90" />
+                        <line x1="194" y1="124" x2="202" y2="124" />
+                        <line x1="194" y1="162" x2="202" y2="162" />
+                        <line x1="194" y1="198" x2="202" y2="198" />
+                        <line x1="398" y1="90" x2="406" y2="90" />
+                        <line x1="398" y1="124" x2="406" y2="124" />
+                        <line x1="398" y1="162" x2="406" y2="162" />
+                        <line x1="398" y1="198" x2="406" y2="198" />
+                        <!-- 3ポイントライン -->
+                        <path d="M 56 20 L 56 198.6 A 270 270 0 0 0 544 198.6 L 544 20" />
+                        <!-- ノーチャージセミサークル -->
+                        <path d="M 250 68 L 250 83 A 50 50 0 0 0 350 83 L 350 68" stroke-width="2.5" />
+                        <!-- バックボード ＆ ゴールリング -->
+                        <line x1="264" y1="68" x2="336" y2="68" stroke-width="4.5" />
+                        <circle cx="300" cy="83" r="10" stroke="#f97316" stroke-width="3" fill="rgba(249,115,22,0.25)" />
+                    </g>
+                `;
+            }
+        }
+
+        function getTeamUniform(team) {
+            const key = team === 'ally' ? state.allyColorKey : state.enemyColorKey;
+            return UNIFORM_PALETTE.find(c => c.key === key) || UNIFORM_PALETTE[0];
+        }
+
+        function getPlayerColor(team) {
+            return getTeamUniform(team).fp;
+        }
+
+        function updateTeamColorUI() {
+            const allyUniform = getTeamUniform('ally');
+            const enemyUniform = getTeamUniform('enemy');
+
+            const btnAlly = document.getElementById('btn-color-ally');
+            const btnEnemy = document.getElementById('btn-color-enemy');
+            if (btnAlly) btnAlly.style.backgroundColor = allyUniform.fp;
+            if (btnEnemy) btnEnemy.style.backgroundColor = enemyUniform.fp;
+
+            const legendEl = document.getElementById('team-legend-badge');
+            if (legendEl) {
+                legendEl.innerHTML = `
+                    <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full border border-white" style="background-color:${allyUniform.fp}"></span>${allyUniform.label}チーム</span>
+                    <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full border border-white" style="background-color:${enemyUniform.fp}"></span>${enemyUniform.label}チーム</span>
+                `;
+            }
+            updateCourtModeButtons();
+        }
+
+        function toggleTeamColorPicker(team, event) {
+            if (event) event.stopPropagation();
+            const popover = document.getElementById('team-color-popover');
+            const swatchesEl = document.getElementById('team-color-swatches');
+            const titleEl = document.getElementById('team-color-popover-title');
+            if (!popover || !swatchesEl) return;
+
+            if (!popover.classList.contains('hidden') && state.colorPickerTeam === team) {
+                popover.classList.add('hidden');
+                state.colorPickerTeam = null;
+                return;
+            }
+
+            state.colorPickerTeam = team;
+            const currentKey = team === 'ally' ? state.allyColorKey : state.enemyColorKey;
+            if (titleEl) {
+                titleEl.textContent = team === 'ally' ? '左（下）チームのユニフォーム色' : '右（上）チームのユニフォーム色';
+            }
+
+            swatchesEl.innerHTML = UNIFORM_PALETTE.map(c => {
+                const isSelected = c.key === currentKey;
+                const dotBorder = c.key === 'white' ? 'border-slate-400' : 'border-white';
+                return `
+                    <button type="button" onclick="selectTeamColor('${team}', '${c.key}')"
+                        class="flex flex-col items-center gap-1 p-1.5 rounded-lg border ${isSelected ? 'border-amber-400 bg-slate-700' : 'border-transparent hover:bg-slate-700/70'} transition">
+                        <span class="w-6 h-6 rounded-full border-2 ${dotBorder} shadow" style="background-color:${c.fp}"></span>
+                        <span class="text-[10px] font-bold text-slate-200">${c.label}</span>
+                    </button>
+                `;
+            }).join('');
+
+            const btn = event?.currentTarget;
+            if (btn) {
+                const rect = btn.getBoundingClientRect();
+                popover.style.top = `${rect.bottom + 6}px`;
+                popover.style.left = `${Math.max(8, Math.min(window.innerWidth - 220, rect.left - 10))}px`;
+            }
+            popover.classList.remove('hidden');
+        }
+
+        function selectTeamColor(team, colorKey) {
+            if (team === 'ally') {
+                state.allyColorKey = colorKey;
+            } else {
+                state.enemyColorKey = colorKey;
+            }
+
+            state.ghostTrails.forEach(g => {
+                if (g.team === team) {
+                    g.color = getPlayerColor(team);
+                }
+            });
+
+            const popover = document.getElementById('team-color-popover');
+            if (popover) popover.classList.add('hidden');
+            state.colorPickerTeam = null;
+
+            updateTeamColorUI();
+            redrawTrailCanvas();
+            renderTokens();
+            renderBenchTrays();
+        }
+
+        function toggleBenchTray() {
+            state.showBenchTray = !state.showBenchTray;
+            const btn = document.getElementById('btn-toggle-bench');
+            if (btn) {
+                if (state.showBenchTray) {
+                    btn.className = 'px-2 py-1 rounded-lg text-xs font-bold bg-amber-500 text-slate-950 shadow-xs transition flex items-center gap-1';
+                } else {
+                    btn.className = 'px-2 py-1 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 transition flex items-center gap-1';
+                }
+            }
+            renderBenchTrays();
+            resizePitch();
+        }
+
+        function toggleQuickMemoBar(forceState = null) {
+            state.showQuickMemo = typeof forceState === 'boolean' ? forceState : !state.showQuickMemo;
+            const bar = document.getElementById('quick-memo-bar');
+            const btn = document.getElementById('btn-toggle-quick-memo');
+
+            if (bar) {
+                bar.classList.toggle('hidden', !state.showQuickMemo);
+            }
+
+            if (btn) {
+                if (state.showQuickMemo) {
+                    btn.className = 'px-2 py-1 rounded-lg text-xs font-bold bg-emerald-500 text-slate-950 shadow-xs transition flex items-center gap-1';
+                } else {
+                    btn.className = 'px-2 py-1 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-700 transition flex items-center gap-1';
+                }
+            }
+
+            resizePitch();
+
+            if (state.showQuickMemo) {
+                const bodyEl = document.getElementById('quick-memo-body');
+                if (bodyEl) setTimeout(() => bodyEl.focus(), 50);
+            }
+        }
+
+        function syncQuickMemoState() {
+            const bodyEl = document.getElementById('quick-memo-body');
+            state.quickMemoBody = bodyEl ? bodyEl.value : '';
+        }
+
+        function clearQuickMemo() {
+            state.quickMemoBody = '';
+            const bodyEl = document.getElementById('quick-memo-body');
+            if (bodyEl) {
+                bodyEl.value = '';
+                bodyEl.focus();
+            }
+        }
+
+        function renderBenchTrays() {
+            const allyTray = document.getElementById('bench-tray-ally');
+            const enemyTray = document.getElementById('bench-tray-enemy');
+            if (!allyTray || !enemyTray) return;
+
+            if (!state.showBenchTray) {
+                allyTray.classList.add('hidden');
+                enemyTray.classList.add('hidden');
+                return;
+            }
+
+            allyTray.classList.remove('hidden');
+            enemyTray.classList.remove('hidden');
+
+            ['ally', 'enemy'].forEach(team => {
+                const uniform = getTeamUniform(team);
+                const titleEl = document.getElementById(`bench-tray-${team}-title`);
+                const listEl = document.getElementById(`bench-tray-${team}-list`);
+                if (!titleEl || !listEl) return;
+
+                titleEl.innerHTML = `<span class="inline-block w-2 h-2 rounded-full mr-1 border border-white" style="background-color:${uniform.fp}"></span>${uniform.label}控え`;
+                listEl.innerHTML = '';
+
+                const benchArr = state.benchPlayers[team] || Array(BENCH_COUNT).fill('');
+                benchArr.forEach((name, idx) => {
+                    const item = document.createElement('div');
+                    item.className = 'bench-slot-item flex flex-col items-center justify-center px-1.5 py-1 rounded-lg bg-slate-800/90 hover:bg-slate-700/90 border border-slate-700 min-w-[46px] md:w-[58px] shrink-0 transition select-none';
+                    item.title = 'コート上の選手へドラッグで交代／空きスペースへドラッグで追加投入';
+
+                    const borderCol = uniform.fp === '#FFFFFF' ? '#334155' : '#ffffff';
+                    const displayLabel = name && name.trim() !== '' ? escapeHtml(name.trim()) : `#${COURT_PLAYER_COUNT + 1 + idx}`;
+                    const labelColor = name && name.trim() !== '' ? 'text-white' : 'text-slate-400';
+
+                    item.innerHTML = `
+                        <div class="w-6 h-6 rounded-full border-2 shadow-xs pointer-events-none" style="background-color:${uniform.fp}; border-color:${borderCol};"></div>
+                        <span class="mt-0.5 text-[10px] font-bold ${labelColor} max-w-[54px] truncate pointer-events-none leading-tight">${displayLabel}</span>
+                    `;
+
+                    attachBenchSlotDrag(item, team, idx);
+                    listEl.appendChild(item);
+                });
+            });
+        }
+
+        function attachBenchSlotDrag(el, team, benchIdx) {
+            let isDragging = false;
+            let currentSwapTargetId = null;
+
+            const proxy = document.getElementById('bench-drag-proxy');
+            const proxyCircle = document.getElementById('bench-drag-proxy-circle');
+            const proxyName = document.getElementById('bench-drag-proxy-name');
+
+            const clearSwapHighlight = () => {
+                if (currentSwapTargetId) {
+                    const prevEl = document.querySelector(`.player-token[data-id="${currentSwapTargetId}"]`);
+                    if (prevEl) prevEl.classList.remove('swap-target-highlight');
+                    currentSwapTargetId = null;
+                }
+            };
+
+            const findNearestSameTeamPlayer = (pctX, pctY) => {
+                let nearest = null;
+                let minDist = 8.5;
+                state.players.forEach(p => {
+                    if (p.team !== team) return;
+                    if (p.team === 'ally' && state.allyFormation === 'none') return;
+                    if (p.team === 'enemy' && state.enemyFormation === 'none') return;
+                    const dist = Math.hypot(p.x - pctX, p.y - pctY);
+                    if (dist < minDist) {
+                        minDist = dist;
+                        nearest = p;
+                    }
+                });
+                return nearest;
+            };
+
+            el.addEventListener('pointerdown', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                isDragging = true;
+
+                const uniform = getTeamUniform(team);
+                const name = (state.benchPlayers[team]?.[benchIdx] || '').trim();
+                if (proxy && proxyCircle && proxyName) {
+                    proxyCircle.style.backgroundColor = uniform.fp;
+                    proxyCircle.style.borderColor = uniform.fp === '#FFFFFF' ? '#1e293b' : '#ffffff';
+                    proxyName.textContent = name || `#${COURT_PLAYER_COUNT + 1 + benchIdx} 控え`;
+                    proxy.style.left = `${e.clientX}px`;
+                    proxy.style.top = `${e.clientY}px`;
+                    proxy.classList.remove('hidden');
+                }
+                try { el.setPointerCapture(e.pointerId); } catch (_) {}
+            });
+
+            el.addEventListener('pointermove', (e) => {
+                if (!isDragging) return;
+                if (proxy) {
+                    proxy.style.left = `${e.clientX}px`;
+                    proxy.style.top = `${e.clientY}px`;
+                }
+
+                const wrapper = document.getElementById('pitch-wrapper');
+                if (!wrapper) return;
+                const rect = wrapper.getBoundingClientRect();
+                const insidePitch = (
+                    e.clientX >= rect.left && e.clientX <= rect.right &&
+                    e.clientY >= rect.top && e.clientY <= rect.bottom
+                );
+
+                clearSwapHighlight();
+                if (insidePitch) {
+                    const pctX = ((e.clientX - rect.left) / rect.width) * 100;
+                    const pctY = ((e.clientY - rect.top) / rect.height) * 100;
+                    const target = findNearestSameTeamPlayer(pctX, pctY);
+                    if (target) {
+                        currentSwapTargetId = target.id;
+                        const targetEl = document.querySelector(`.player-token[data-id="${target.id}"]`);
+                        if (targetEl) targetEl.classList.add('swap-target-highlight');
+                    }
+                }
+            });
+
+            const finishBenchDrag = (e) => {
+                if (!isDragging) return;
+                isDragging = false;
+                if (proxy) proxy.classList.add('hidden');
+                clearSwapHighlight();
+                try { el.releasePointerCapture(e.pointerId); } catch (_) {}
+
+                const wrapper = document.getElementById('pitch-wrapper');
+                if (!wrapper) return;
+                const rect = wrapper.getBoundingClientRect();
+                const insidePitch = (
+                    e.clientX >= rect.left && e.clientX <= rect.right &&
+                    e.clientY >= rect.top && e.clientY <= rect.bottom
+                );
+                if (!insidePitch) return;
+
+                const pctX = Math.max(3, Math.min(97, ((e.clientX - rect.left) / rect.width) * 100));
+                const pctY = Math.max(3, Math.min(97, ((e.clientY - rect.top) / rect.height) * 100));
+                const target = findNearestSameTeamPlayer(pctX, pctY);
+                const incomingName = (state.benchPlayers[team]?.[benchIdx] || '').trim();
+
+                pushUndoHistory();
+
+                if (target) {
+                    const outgoingName = (target.name || '').trim();
+                    target.name = incomingName;
+                    state.benchPlayers[team][benchIdx] = outgoingName;
+                } else {
+                    if (team === 'ally' && state.allyFormation === 'none') state.allyFormation = '5-out';
+                    if (team === 'enemy' && state.enemyFormation === 'none') state.enemyFormation = 'man-to-man';
+
+                    state.players.push({
+                        id: `${team}-extra-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+                        team,
+                        index: state.players.filter(p => p.team === team).length,
+                        role: 'FP',
+                        isExtra: true,
+                        name: incomingName,
+                        x: pctX,
+                        y: pctY
+                    });
+                    state.benchPlayers[team][benchIdx] = '';
+                }
+
+                renderTokens();
+                renderBenchTrays();
+            };
+
+            el.addEventListener('pointerup', finishBenchDrag);
+            el.addEventListener('pointercancel', finishBenchDrag);
+        }
+
+        function renderTokens() {
+            const container = document.getElementById('tokens-layer');
+            if (!container) return;
+            container.innerHTML = '';
+
+            // 0. 練習道具（コーン・マーカー等）の描画
+            (state.props || []).forEach(prop => {
+                const propEl = document.createElement('div');
+                propEl.className = 'prop-token';
+                propEl.dataset.propId = prop.id;
+                propEl.style.left = `${prop.x}%`;
+                propEl.style.top = `${prop.y}%`;
+                propEl.title = 'ドラッグで移動／0.6秒長押しで消去';
+                propEl.innerHTML = getPropInnerHtml(prop.type);
+                attachPropEvents(propEl, prop);
+                container.appendChild(propEl);
+            });
+
+            // 1. 残像アイコンの描画
+            state.ghostTrails.forEach(ghost => {
+                const ghostEl = document.createElement('div');
+                ghostEl.className = 'ghost-token';
+                ghostEl.style.left = `${ghost.startX}%`;
+                ghostEl.style.top = `${ghost.startY}%`;
+                ghostEl.title = '0.8秒長押しでこの残像と軌跡を消去';
+
+                const circle = document.createElement('div');
+                circle.className = 'ghost-circle';
+                const fillColor = ghost.team ? getPlayerColor(ghost.team) : ghost.color;
+                circle.style.backgroundColor = fillColor;
+                if (fillColor === '#FFFFFF') {
+                    circle.style.borderColor = '#334155';
+                }
+                ghostEl.appendChild(circle);
+
+                if (ghost.name && ghost.name.trim() !== '') {
+                    const nameTag = document.createElement('div');
+                    nameTag.className = 'player-name-tag';
+                    nameTag.textContent = ghost.name.trim();
+                    ghostEl.appendChild(nameTag);
+                }
+
+                attachGhostDeleteHold(ghostEl, ghost.id);
+                container.appendChild(ghostEl);
+            });
+
+            // 2. 現役選手アイコンの描画（5対5・全員フィールドプレイヤー）
+            state.players.forEach(player => {
+                if (player.team === 'ally' && state.allyFormation === 'none') return;
+                if (player.team === 'enemy' && state.enemyFormation === 'none') return;
+
+                const token = document.createElement('div');
+                token.className = 'player-token';
+                token.dataset.id = player.id;
+                token.style.left = `${player.x}%`;
+                token.style.top = `${player.y}%`;
+                token.title = 'ドラッグで移動／ダブルタップで残像軌道／2秒長押しで名前入力';
+
+                const circle = document.createElement('div');
+                circle.className = 'player-circle';
+                const fillColor = getPlayerColor(player.team);
+                circle.style.backgroundColor = fillColor;
+                if (fillColor === '#FFFFFF') {
+                    circle.style.borderColor = '#1e293b';
+                }
+                token.appendChild(circle);
+
+                if (state.ghostArmedPlayerId === player.id) {
+                    const armedRing = document.createElement('div');
+                    armedRing.className = 'ghost-armed-ring';
+                    token.appendChild(armedRing);
+                }
+
+                if (state.selectedPlayerIds.includes(player.id)) {
+                    const selRing = document.createElement('div');
+                    selRing.className = 'multi-selected-ring';
+                    token.appendChild(selRing);
+                }
+
+                if (player.name && player.name.trim() !== '') {
+                    const nameTag = document.createElement('div');
+                    nameTag.className = 'player-name-tag';
+                    nameTag.textContent = player.name.trim();
+                    token.appendChild(nameTag);
+                }
+
+                attachPlayerEvents(token, player);
+                container.appendChild(token);
+            });
+
+            // 3. バスケットボールの描画（オレンジ革ボール＆黒シームライン）
+            const ballEl = document.createElement('div');
+            ballEl.className = 'ball-token';
+            ballEl.style.left = `${state.ball.x}%`;
+            ballEl.style.top = `${state.ball.y}%`;
+            ballEl.title = 'ドラッグで移動／ダブルタップで初期位置へリセット';
+            ballEl.innerHTML = `
+                <div class="ball-circle">
+                    <svg viewBox="0 0 100 100" class="w-full h-full block">
+                        <defs>
+                            <radialGradient id="bbOrangeGrad" cx="35%" cy="30%" r="70%">
+                                <stop offset="0%" stop-color="#fb923c" />
+                                <stop offset="55%" stop-color="#ea580c" />
+                                <stop offset="100%" stop-color="#9a3412" />
+                            </radialGradient>
+                        </defs>
+                        <circle cx="50" cy="50" r="48" fill="url(#bbOrangeGrad)" />
+                        <!-- バスケットボールのシームライン（溝） -->
+                        <g stroke="#1e293b" stroke-width="4.2" fill="none" stroke-linecap="round">
+                            <line x1="50" y1="2" x2="50" y2="98" />
+                            <line x1="2" y1="50" x2="98" y2="50" />
+                            <path d="M 18 14 C 40 34, 40 66, 18 86" />
+                            <path d="M 82 14 C 60 34, 60 66, 82 86" />
+                        </g>
+                        <ellipse cx="36" cy="26" rx="12" ry="6.5" transform="rotate(-28 36 26)" fill="rgba(255,255,255,0.42)" />
+                    </svg>
+                </div>
+            `;
+            if (state.isBallSelected) {
+                const ballSelRing = document.createElement('div');
+                ballSelRing.className = 'multi-selected-ring';
+                ballEl.appendChild(ballSelRing);
+            }
+            attachBallEvents(ballEl);
+            container.appendChild(ballEl);
+        }
+
+        function createRingSVG(strokeColor) {
+            const ns = 'http://www.w3.org/2000/svg';
+            const svg = document.createElementNS(ns, 'svg');
+            svg.setAttribute('viewBox', '0 0 60 60');
+            svg.setAttribute('class', 'hold-ring-svg');
+
+            const bgCircle = document.createElementNS(ns, 'circle');
+            bgCircle.setAttribute('cx', '30');
+            bgCircle.setAttribute('cy', '30');
+            bgCircle.setAttribute('r', '25');
+            bgCircle.setAttribute('fill', 'none');
+            bgCircle.setAttribute('stroke', 'rgba(255,255,255,0.25)');
+            bgCircle.setAttribute('stroke-width', '4');
+
+            const fgCircle = document.createElementNS(ns, 'circle');
+            const circumference = 2 * Math.PI * 25;
+            fgCircle.setAttribute('cx', '30');
+            fgCircle.setAttribute('cy', '30');
+            fgCircle.setAttribute('r', '25');
+            fgCircle.setAttribute('fill', 'none');
+            fgCircle.setAttribute('stroke', strokeColor);
+            fgCircle.setAttribute('stroke-width', '4.5');
+            fgCircle.setAttribute('stroke-linecap', 'round');
+            fgCircle.setAttribute('stroke-dasharray', `${circumference}`);
+            fgCircle.setAttribute('stroke-dashoffset', `${circumference}`);
+
+            svg.appendChild(bgCircle);
+            svg.appendChild(fgCircle);
+            return { svg, fgCircle, circumference };
+        }
+
+        function attachPlayerEvents(el, player) {
+            let isPointerDown = false;
+            let hasMoved = false;
+            let startClientX = 0;
+            let startClientY = 0;
+
+            let holdAnimId = null;
+            let holdStartTime = 0;
+            let ringObj = null;
+            let nameModalOpened = false;
+            let ghostActivatedThisDrag = false;
+            let groupDragSnapshots = null;
+            let groupBallSnapshot = null;
+            let preMoveSnapshot = null;
+            const HOLD_DURATION = 2000;
+
+            const cleanupHoldUI = () => {
+                if (holdAnimId) {
+                    cancelAnimationFrame(holdAnimId);
+                    holdAnimId = null;
+                }
+                if (ringObj && ringObj.svg && ringObj.svg.parentNode) {
+                    ringObj.svg.parentNode.removeChild(ringObj.svg);
+                }
+                ringObj = null;
+            };
+
+            const createDraftObj = (p) => ({
+                id: `ghost_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                team: p.team,
+                role: p.role,
+                color: getPlayerColor(p.team),
+                name: p.name || '',
+                startX: p.x,
+                startY: p.y,
+                points: [{ x: p.x, y: p.y }]
+            });
+
+            el.addEventListener('pointerdown', (e) => {
+                if (state.toolMode !== 'move') return;
+                e.preventDefault();
+                e.stopPropagation();
+
+                const now = Date.now();
+                const lastTap = Number(el.dataset.lastTapTime || 0);
+                const isDoubleTap = (now - lastTap < 360);
+                el.dataset.lastTapTime = isDoubleTap ? '0' : String(now);
+
+                if (state.selectedPlayerIds.length > 0 && !state.selectedPlayerIds.includes(player.id)) {
+                    state.selectedPlayerIds = [];
+                    state.isBallSelected = false;
+                    document.querySelectorAll('.multi-selected-ring').forEach(r => r.remove());
+                }
+
+                isPointerDown = true;
+                hasMoved = false;
+                nameModalOpened = false;
+                ghostActivatedThisDrag = false;
+                groupDragSnapshots = null;
+                groupBallSnapshot = null;
+                preMoveSnapshot = createBoardSnapshot();
+                startClientX = e.clientX;
+                startClientY = e.clientY;
+                holdStartTime = performance.now();
+
+                try { el.setPointerCapture(e.pointerId); } catch (_) {}
+
+                const totalSelectedCount = state.selectedPlayerIds.length + (state.isBallSelected ? 1 : 0);
+                const isGroupSelected = totalSelectedCount > 1 && state.selectedPlayerIds.includes(player.id);
+
+                if (isGroupSelected) {
+                    groupDragSnapshots = state.selectedPlayerIds.map(id => {
+                        const target = state.players.find(p => p.id === id);
+                        const targetEl = document.querySelector(`.player-token[data-id="${id}"]`);
+                        return target ? {
+                            player: target,
+                            el: targetEl,
+                            origX: target.x,
+                            origY: target.y,
+                            ghostDraft: null
+                        } : null;
+                    }).filter(Boolean);
+                    if (state.isBallSelected) {
+                        groupBallSnapshot = {
+                            el: document.querySelector('.ball-token'),
+                            origX: state.ball.x,
+                            origY: state.ball.y
+                        };
+                    }
+                }
+
+                if (isDoubleTap || state.ghostArmedPlayerId === player.id) {
+                    ghostActivatedThisDrag = true;
+                    state.ghostArmedPlayerId = player.id;
+                    if (groupDragSnapshots && groupDragSnapshots.length > 1) {
+                        groupDragSnapshots.forEach(s => {
+                            s.ghostDraft = createDraftObj(s.player);
+                        });
+                        state.activeGhostDraft = groupDragSnapshots.map(s => s.ghostDraft);
+                    } else {
+                        state.activeGhostDraft = createDraftObj(player);
+                    }
+                    redrawTrailCanvas();
+                } else {
+                    if (state.ghostArmedPlayerId) {
+                        state.ghostArmedPlayerId = null;
+                        document.querySelectorAll('.ghost-armed-ring').forEach(r => r.remove());
+                    }
+
+                    ringObj = createRingSVG('#38bdf8');
+                    el.appendChild(ringObj.svg);
+
+                    const stepHold = (nowTime) => {
+                        if (!isPointerDown || hasMoved) return;
+                        const progress = Math.min(1, (nowTime - holdStartTime) / HOLD_DURATION);
+                        if (ringObj) {
+                            ringObj.fgCircle.setAttribute(
+                                'stroke-dashoffset',
+                                `${ringObj.circumference * (1 - progress)}`
+                            );
+                        }
+                        if (progress >= 1) {
+                            nameModalOpened = true;
+                            isPointerDown = false;
+                            cleanupHoldUI();
+                            openEditModal(player.id);
+                        } else {
+                            holdAnimId = requestAnimationFrame(stepHold);
+                        }
+                    };
+                    holdAnimId = requestAnimationFrame(stepHold);
+                }
+            });
+
+            el.addEventListener('pointermove', (e) => {
+                if (!isPointerDown) return;
+
+                const moveDist = Math.hypot(e.clientX - startClientX, e.clientY - startClientY);
+                if (!hasMoved && moveDist > 6) {
+                    hasMoved = true;
+                    el.classList.add('dragging');
+                    if (groupDragSnapshots) {
+                        groupDragSnapshots.forEach(s => { if (s.el) s.el.classList.add('dragging'); });
+                    }
+                    if (groupBallSnapshot && groupBallSnapshot.el) {
+                        groupBallSnapshot.el.classList.add('dragging');
+                    }
+                    cleanupHoldUI();
+                }
+
+                if (!hasMoved) return;
+
+                const wrapper = document.getElementById('pitch-wrapper');
+                const rect = wrapper.getBoundingClientRect();
+
+                let pctX = ((e.clientX - rect.left) / rect.width) * 100;
+                let pctY = ((e.clientY - rect.top) / rect.height) * 100;
+                pctX = Math.max(2, Math.min(98, pctX));
+                pctY = Math.max(2, Math.min(98, pctY));
+
+                if (groupDragSnapshots && (groupDragSnapshots.length > 1 || groupBallSnapshot)) {
+                    const anchorSnap = groupDragSnapshots.find(s => s.player.id === player.id);
+                    let dx = pctX - anchorSnap.origX;
+                    let dy = pctY - anchorSnap.origY;
+
+                    groupDragSnapshots.forEach(s => {
+                        if (s.origX + dx < 2) dx = 2 - s.origX;
+                        if (s.origX + dx > 98) dx = 98 - s.origX;
+                        if (s.origY + dy < 2) dy = 2 - s.origY;
+                        if (s.origY + dy > 98) dy = 98 - s.origY;
+                    });
+                    if (groupBallSnapshot) {
+                        if (groupBallSnapshot.origX + dx < 2) dx = 2 - groupBallSnapshot.origX;
+                        if (groupBallSnapshot.origX + dx > 98) dx = 98 - groupBallSnapshot.origX;
+                        if (groupBallSnapshot.origY + dy < 2) dy = 2 - groupBallSnapshot.origY;
+                        if (groupBallSnapshot.origY + dy > 98) dy = 98 - groupBallSnapshot.origY;
+                    }
+
+                    let trailUpdated = false;
+                    groupDragSnapshots.forEach(s => {
+                        s.player.x = s.origX + dx;
+                        s.player.y = s.origY + dy;
+                        if (s.el) {
+                            s.el.style.left = `${s.player.x}%`;
+                            s.el.style.top = `${s.player.y}%`;
+                        }
+                        if (ghostActivatedThisDrag && s.ghostDraft) {
+                            const pts = s.ghostDraft.points;
+                            const last = pts[pts.length - 1];
+                            if (Math.hypot(s.player.x - last.x, s.player.y - last.y) >= 0.35) {
+                                pts.push({ x: s.player.x, y: s.player.y });
+                                trailUpdated = true;
+                            }
+                        }
+                    });
+                    if (groupBallSnapshot) {
+                        state.ball.x = groupBallSnapshot.origX + dx;
+                        state.ball.y = groupBallSnapshot.origY + dy;
+                        if (groupBallSnapshot.el) {
+                            groupBallSnapshot.el.style.left = `${state.ball.x}%`;
+                            groupBallSnapshot.el.style.top = `${state.ball.y}%`;
+                        }
+                    }
+                    if (trailUpdated) redrawTrailCanvas();
+                    return;
+                }
+
+                player.x = pctX;
+                player.y = pctY;
+                el.style.left = `${pctX}%`;
+                el.style.top = `${pctY}%`;
+
+                if (ghostActivatedThisDrag && state.activeGhostDraft && !Array.isArray(state.activeGhostDraft)) {
+                    const pts = state.activeGhostDraft.points;
+                    const last = pts[pts.length - 1];
+                    if (Math.hypot(pctX - last.x, pctY - last.y) >= 0.35) {
+                        pts.push({ x: pctX, y: pctY });
+                        redrawTrailCanvas();
+                    }
+                }
+            });
+
+            const finishPointer = (e) => {
+                if (!isPointerDown) return;
+                isPointerDown = false;
+                el.classList.remove('dragging');
+                if (groupDragSnapshots) {
+                    groupDragSnapshots.forEach(s => { if (s.el) s.el.classList.remove('dragging'); });
+                }
+                if (groupBallSnapshot && groupBallSnapshot.el) {
+                    groupBallSnapshot.el.classList.remove('dragging');
+                }
+                cleanupHoldUI();
+                try { el.releasePointerCapture(e.pointerId); } catch (_) {}
+
+                if (hasMoved && state.showBenchTray && !groupDragSnapshots) {
+                    const trayEl = document.getElementById(`bench-tray-${player.team}`);
+                    if (trayEl) {
+                        const tRect = trayEl.getBoundingClientRect();
+                        const droppedOnBench = (
+                            e.clientX >= tRect.left && e.clientX <= tRect.right &&
+                            e.clientY >= tRect.top && e.clientY <= tRect.bottom
+                        );
+                        if (droppedOnBench) {
+                            const savedSnap = preMoveSnapshot;
+                            if (savedSnap) pushUndoHistory(savedSnap);
+                            preMoveSnapshot = null;
+                            state.activeGhostDraft = null;
+                            state.ghostArmedPlayerId = null;
+                            const benchArr = state.benchPlayers[player.team];
+                            const emptyIdx = benchArr.findIndex(n => !n || n.trim() === '');
+                            const slotIdx = emptyIdx !== -1 ? emptyIdx : 0;
+                            if (player.isExtra) {
+                                benchArr[slotIdx] = (player.name || '').trim();
+                                state.players = state.players.filter(p => p.id !== player.id);
+                            } else {
+                                const prevBenchName = (benchArr[slotIdx] || '').trim();
+                                benchArr[slotIdx] = (player.name || '').trim();
+                                player.name = prevBenchName;
+                                if (savedSnap) {
+                                    const origP = savedSnap.players.find(p => p.id === player.id);
+                                    if (origP) {
+                                        player.x = origP.x;
+                                        player.y = origP.y;
+                                    }
+                                }
+                            }
+                            renderTokens();
+                            renderBenchTrays();
+                            return;
+                        }
+                    }
+                }
+
+                if (hasMoved && preMoveSnapshot) {
+                    pushUndoHistory(preMoveSnapshot);
+                }
+                preMoveSnapshot = null;
+
+                if (ghostActivatedThisDrag && state.activeGhostDraft) {
+                    if (hasMoved) {
+                        if (Array.isArray(state.activeGhostDraft)) {
+                            state.activeGhostDraft.forEach(d => {
+                                if (d.points.length >= 2) state.ghostTrails.push(d);
+                            });
+                        } else if (state.activeGhostDraft.points.length >= 2) {
+                            state.ghostTrails.push(state.activeGhostDraft);
+                        }
+                        state.activeGhostDraft = null;
+                        state.ghostArmedPlayerId = null;
+                        redrawTrailCanvas();
+                        renderTokens();
+                    } else {
+                        state.activeGhostDraft = null;
+                        redrawTrailCanvas();
+                        renderTokens();
+                    }
+                }
+            };
+
+            el.addEventListener('pointerup', finishPointer);
+            el.addEventListener('pointercancel', finishPointer);
+        }
+
+        function setupLassoSelection() {
+            const wrapper = document.getElementById('pitch-wrapper');
+            const lassoSvg = document.getElementById('lasso-svg');
+            if (!wrapper || !lassoSvg) return;
+
+            let isDown = false;
+            let isLassoActive = false;
+            let holdTimer = null;
+            let startClientX = 0;
+            let startClientY = 0;
+            let lassoPoints = [];
+            const LASSO_HOLD_MS = 380;
+
+            const getPctPos = (e) => {
+                const rect = wrapper.getBoundingClientRect();
+                return {
+                    x: Math.max(0, Math.min(100, ((e.clientX - rect.left) / rect.width) * 100)),
+                    y: Math.max(0, Math.min(100, ((e.clientY - rect.top) / rect.height) * 100))
+                };
+            };
+
+            const renderLassoVisual = (isInitial, startPt = null) => {
+                if (isInitial && startPt) {
+                    lassoSvg.innerHTML = `
+                        <circle cx="${startPt.x}" cy="${startPt.y}" r="2.2"
+                            fill="rgba(56, 189, 248, 0.25)"
+                            stroke="#38bdf8"
+                            stroke-width="0.6" />
+                    `;
+                    return;
+                }
+                if (lassoPoints.length < 2) {
+                    lassoSvg.innerHTML = '';
+                    return;
+                }
+                const ptsStr = lassoPoints.map(p => `${p.x},${p.y}`).join(' ');
+                lassoSvg.innerHTML = `
+                    <polygon points="${ptsStr}"
+                        fill="rgba(56, 189, 248, 0.16)"
+                        stroke="#38bdf8"
+                        stroke-width="0.65"
+                        stroke-dasharray="1.8 1.2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round" />
+                `;
+            };
+
+            const isPointInPolygon = (px, py, polygon) => {
+                let inside = false;
+                for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+                    const xi = polygon[i].x, yi = polygon[i].y;
+                    const xj = polygon[j].x, yj = polygon[j].y;
+                    const intersect = ((yi > py) !== (yj > py)) &&
+                        (px < (xj - xi) * (py - yi) / ((yj - yi) || 1e-9) + xi);
+                    if (intersect) inside = !inside;
+                }
+                return inside;
+            };
+
+            wrapper.addEventListener('pointerdown', (e) => {
+                if (state.toolMode !== 'move') return;
+                if (e.target.closest('.player-token, .ghost-token, .ball-token')) return;
+
+                isDown = true;
+                isLassoActive = false;
+                startClientX = e.clientX;
+                startClientY = e.clientY;
+                const startPct = getPctPos(e);
+                lassoPoints = [startPct];
+
+                try { wrapper.setPointerCapture(e.pointerId); } catch (_) {}
+
+                holdTimer = setTimeout(() => {
+                    if (!isDown) return;
+                    isLassoActive = true;
+                    renderLassoVisual(true, startPct);
+                }, LASSO_HOLD_MS);
+            });
+
+            wrapper.addEventListener('pointermove', (e) => {
+                if (!isDown) return;
+
+                if (!isLassoActive) {
+                    if (Math.hypot(e.clientX - startClientX, e.clientY - startClientY) > 10) {
+                        clearTimeout(holdTimer);
+                        holdTimer = null;
+                    }
+                    return;
+                }
+
+                e.preventDefault();
+                const pt = getPctPos(e);
+                const last = lassoPoints[lassoPoints.length - 1];
+                if (Math.hypot(pt.x - last.x, pt.y - last.y) >= 0.6) {
+                    lassoPoints.push(pt);
+                    renderLassoVisual(false);
+                }
+            });
+
+            const finishLasso = (e) => {
+                if (!isDown) return;
+                isDown = false;
+                clearTimeout(holdTimer);
+                holdTimer = null;
+                try { wrapper.releasePointerCapture(e.pointerId); } catch (_) {}
+
+                if (isLassoActive) {
+                    isLassoActive = false;
+                    lassoSvg.innerHTML = '';
+
+                    if (lassoPoints.length >= 3) {
+                        const visiblePlayers = state.players.filter(p => {
+                            if (p.team === 'ally' && state.allyFormation === 'none') return false;
+                            if (p.team === 'enemy' && state.enemyFormation === 'none') return false;
+                            return true;
+                        });
+
+                        const enclosedIds = visiblePlayers
+                            .filter(p => isPointInPolygon(p.x, p.y, lassoPoints))
+                            .map(p => p.id);
+
+                        state.selectedPlayerIds = enclosedIds;
+                        state.isBallSelected = isPointInPolygon(state.ball.x, state.ball.y, lassoPoints);
+                        renderTokens();
+                    }
+                } else {
+                    if ((state.selectedPlayerIds.length > 0 || state.isBallSelected) && Math.hypot(e.clientX - startClientX, e.clientY - startClientY) < 10) {
+                        state.selectedPlayerIds = [];
+                        state.isBallSelected = false;
+                        renderTokens();
+                    }
+                }
+                lassoPoints = [];
+            };
+
+            wrapper.addEventListener('pointerup', finishLasso);
+            wrapper.addEventListener('pointercancel', finishLasso);
+        }
+
+        function attachGhostDeleteHold(el, ghostId) {
+            let holding = false;
+            let animId = null;
+            let startTime = 0;
+            let ringObj = null;
+            const DELETE_HOLD_MS = 800;
+
+            const cancelDelete = () => {
+                holding = false;
+                if (animId) {
+                    cancelAnimationFrame(animId);
+                    animId = null;
+                }
+                if (ringObj && ringObj.svg && ringObj.svg.parentNode) {
+                    ringObj.svg.parentNode.removeChild(ringObj.svg);
+                }
+                ringObj = null;
+            };
+
+            el.addEventListener('pointerdown', (e) => {
+                if (state.toolMode !== 'move') return;
+                e.preventDefault();
+                e.stopPropagation();
+
+                holding = true;
+                startTime = performance.now();
+                ringObj = createRingSVG('#ef4444');
+                el.appendChild(ringObj.svg);
+
+                const step = (now) => {
+                    if (!holding) return;
+                    const progress = Math.min(1, (now - startTime) / DELETE_HOLD_MS);
+                    if (ringObj) {
+                        ringObj.fgCircle.setAttribute(
+                            'stroke-dashoffset',
+                            `${ringObj.circumference * (1 - progress)}`
+                        );
+                    }
+                    if (progress >= 1) {
+                        cancelDelete();
+                        pushUndoHistory();
+                        state.ghostTrails = state.ghostTrails.filter(g => g.id !== ghostId);
+                        redrawTrailCanvas();
+                        renderTokens();
+                    } else {
+                        animId = requestAnimationFrame(step);
+                    }
+                };
+                animId = requestAnimationFrame(step);
+            });
+
+            el.addEventListener('pointerup', cancelDelete);
+            el.addEventListener('pointerleave', cancelDelete);
+            el.addEventListener('pointercancel', cancelDelete);
+        }
+
+        function attachBallEvents(el) {
+            let isDragging = false;
+            let ballMoved = false;
+            let preBallSnapshot = null;
+            let lastTapTime = 0;
+            let groupPlayersSnapshot = null;
+            let origBallX = 0;
+            let origBallY = 0;
+
+            el.addEventListener('pointerdown', (e) => {
+                if (state.toolMode !== 'move') return;
+                e.preventDefault();
+                e.stopPropagation();
+
+                const now = Date.now();
+                if (now - lastTapTime < 320) {
+                    pushUndoHistory();
+                    resetBallPosition();
+                    renderTokens();
+                    return;
+                }
+                lastTapTime = now;
+
+                if (!state.isBallSelected && state.selectedPlayerIds.length > 0) {
+                    state.selectedPlayerIds = [];
+                    document.querySelectorAll('.multi-selected-ring').forEach(r => r.remove());
+                }
+
+                isDragging = true;
+                ballMoved = false;
+                preBallSnapshot = createBoardSnapshot();
+                origBallX = state.ball.x;
+                origBallY = state.ball.y;
+                groupPlayersSnapshot = null;
+
+                if (state.isBallSelected && state.selectedPlayerIds.length > 0) {
+                    groupPlayersSnapshot = state.selectedPlayerIds.map(id => {
+                        const target = state.players.find(p => p.id === id);
+                        const targetEl = document.querySelector(`.player-token[data-id="${id}"]`);
+                        return target ? {
+                            player: target,
+                            el: targetEl,
+                            origX: target.x,
+                            origY: target.y
+                        } : null;
+                    }).filter(Boolean);
+                    groupPlayersSnapshot.forEach(s => { if (s.el) s.el.classList.add('dragging'); });
+                }
+
+                el.classList.add('dragging');
+                try { el.setPointerCapture(e.pointerId); } catch (_) {}
+            });
+
+            el.addEventListener('pointermove', (e) => {
+                if (!isDragging) return;
+                ballMoved = true;
+                const wrapper = document.getElementById('pitch-wrapper');
+                const rect = wrapper.getBoundingClientRect();
+
+                let pctX = ((e.clientX - rect.left) / rect.width) * 100;
+                let pctY = ((e.clientY - rect.top) / rect.height) * 100;
+                pctX = Math.max(2, Math.min(98, pctX));
+                pctY = Math.max(2, Math.min(98, pctY));
+
+                if (groupPlayersSnapshot && groupPlayersSnapshot.length > 0) {
+                    let dx = pctX - origBallX;
+                    let dy = pctY - origBallY;
+
+                    if (origBallX + dx < 2) dx = 2 - origBallX;
+                    if (origBallX + dx > 98) dx = 98 - origBallX;
+                    if (origBallY + dy < 2) dy = 2 - origBallY;
+                    if (origBallY + dy > 98) dy = 98 - origBallY;
+
+                    groupPlayersSnapshot.forEach(s => {
+                        if (s.origX + dx < 2) dx = 2 - s.origX;
+                        if (s.origX + dx > 98) dx = 98 - s.origX;
+                        if (s.origY + dy < 2) dy = 2 - s.origY;
+                        if (s.origY + dy > 98) dy = 98 - s.origY;
+                    });
+
+                    state.ball.x = origBallX + dx;
+                    state.ball.y = origBallY + dy;
+                    el.style.left = `${state.ball.x}%`;
+                    el.style.top = `${state.ball.y}%`;
+
+                    groupPlayersSnapshot.forEach(s => {
+                        s.player.x = s.origX + dx;
+                        s.player.y = s.origY + dy;
+                        if (s.el) {
+                            s.el.style.left = `${s.player.x}%`;
+                            s.el.style.top = `${s.player.y}%`;
+                        }
+                    });
+                    return;
+                }
+
+                state.ball.x = pctX;
+                state.ball.y = pctY;
+                el.style.left = `${pctX}%`;
+                el.style.top = `${pctY}%`;
+            });
+
+            const endDrag = (e) => {
+                if (!isDragging) return;
+                isDragging = false;
+                el.classList.remove('dragging');
+                if (groupPlayersSnapshot) {
+                    groupPlayersSnapshot.forEach(s => { if (s.el) s.el.classList.remove('dragging'); });
+                    groupPlayersSnapshot = null;
+                }
+                try { el.releasePointerCapture(e.pointerId); } catch (_) {}
+                if (ballMoved && preBallSnapshot) {
+                    pushUndoHistory(preBallSnapshot);
+                }
+                preBallSnapshot = null;
+            };
+
+            el.addEventListener('pointerup', endDrag);
+            el.addEventListener('pointercancel', endDrag);
+        }
+
+        function drawSmoothCurveOnContext(ctx, points, canvasW, canvasH) {
+            if (!points || points.length < 2) return;
+
+            const pxPts = points.map(p => ({
+                x: (p.x / 100) * canvasW,
+                y: (p.y / 100) * canvasH
+            }));
+
+            ctx.beginPath();
+            ctx.moveTo(pxPts[0].x, pxPts[0].y);
+
+            if (pxPts.length === 2) {
+                ctx.lineTo(pxPts[1].x, pxPts[1].y);
+                return;
+            }
+
+            for (let i = 0; i < pxPts.length - 1; i++) {
+                const p0 = pxPts[i === 0 ? i : i - 1];
+                const p1 = pxPts[i];
+                const p2 = pxPts[i + 1];
+                const p3 = pxPts[i + 2 < pxPts.length ? i + 2 : i + 1];
+
+                const cp1x = p1.x + (p2.x - p0.x) / 6;
+                const cp1y = p1.y + (p2.y - p0.y) / 6;
+                const cp2x = p2.x - (p3.x - p1.x) / 6;
+                const cp2y = p2.y - (p3.y - p1.y) / 6;
+
+                ctx.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, p2.x, p2.y);
+            }
+        }
+
+        function redrawTrailCanvas() {
+            const canvas = document.getElementById('trail-canvas');
+            if (!canvas || canvas.width === 0 || canvas.height === 0) return;
+
+            const ctx = canvas.getContext('2d');
+            const dpr = window.devicePixelRatio || 1;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            const draftList = Array.isArray(state.activeGhostDraft)
+                ? state.activeGhostDraft
+                : (state.activeGhostDraft ? [state.activeGhostDraft] : []);
+            const allTrails = [...state.ghostTrails, ...draftList];
+
+            allTrails.forEach(item => {
+                if (!item.points || item.points.length < 2) return;
+
+                ctx.save();
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.88)';
+                ctx.lineWidth = 3 * dpr;
+                ctx.setLineDash([7 * dpr, 5 * dpr]);
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+
+                drawSmoothCurveOnContext(ctx, item.points, canvas.width, canvas.height);
+                ctx.stroke();
+
+                const pts = item.points;
+                const endPt = {
+                    x: (pts[pts.length - 1].x / 100) * canvas.width,
+                    y: (pts[pts.length - 1].y / 100) * canvas.height
+                };
+                let refPt = {
+                    x: (pts[0].x / 100) * canvas.width,
+                    y: (pts[0].y / 100) * canvas.height
+                };
+                for (let i = pts.length - 2; i >= 0; i--) {
+                    const candidate = {
+                        x: (pts[i].x / 100) * canvas.width,
+                        y: (pts[i].y / 100) * canvas.height
+                    };
+                    if (Math.hypot(endPt.x - candidate.x, endPt.y - candidate.y) >= 10 * dpr) {
+                        refPt = candidate;
+                        break;
+                    }
+                }
+
+                const angle = Math.atan2(endPt.y - refPt.y, endPt.x - refPt.x);
+                const headLen = 11 * dpr;
+
+                ctx.setLineDash([]);
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+                ctx.beginPath();
+                ctx.moveTo(endPt.x, endPt.y);
+                ctx.lineTo(
+                    endPt.x - headLen * Math.cos(angle - Math.PI / 6),
+                    endPt.y - headLen * Math.sin(angle - Math.PI / 6)
+                );
+                ctx.lineTo(
+                    endPt.x - headLen * Math.cos(angle + Math.PI / 6),
+                    endPt.y - headLen * Math.sin(angle + Math.PI / 6)
+                );
+                ctx.closePath();
+                ctx.fill();
+                ctx.restore();
+            });
+        }
+
+        function setupDrawingCanvas() {
+            const canvas = document.getElementById('draw-canvas');
+            if (!canvas) return;
+            let isPointerActive = false;
+            let activePointerId = null;
+            let currentStroke = null;
+            let eraserHistorySaved = false;
+            let cachedRect = null;
+            let snapHoldTimer = null;
+            let isStraightSnapped = false;
+            const SNAP_HOLD_MS = 450;
+
+            const clearSnapTimer = () => {
+                if (snapHoldTimer) {
+                    clearTimeout(snapHoldTimer);
+                    snapHoldTimer = null;
+                }
+            };
+
+            const scheduleSnapTimer = (pos) => {
+                clearSnapTimer();
+                if (!currentStroke || isStraightSnapped || currentStroke.points.length < 2) return;
+                const rect = cachedRect || canvas.getBoundingClientRect();
+                const startPt = currentStroke.points[0];
+                const distPx = Math.hypot((pos.x - startPt.x) * rect.width, (pos.y - startPt.y) * rect.height);
+                if (distPx < 14) return;
+
+                snapHoldTimer = setTimeout(() => {
+                    if (!isPointerActive || !currentStroke || isStraightSnapped) return;
+                    isStraightSnapped = true;
+                    const s = currentStroke.points[0];
+                    const e = currentStroke.points[currentStroke.points.length - 1];
+                    currentStroke.points = [s, e];
+                    redrawDrawCanvas();
+                }, SNAP_HOLD_MS);
+            };
+
+            const getNormPosFromClient = (clientX, clientY) => {
+                const rect = cachedRect || canvas.getBoundingClientRect();
+                return {
+                    x: Math.max(0, Math.min(1, (clientX - rect.left) / rect.width)),
+                    y: Math.max(0, Math.min(1, (clientY - rect.top) / rect.height))
+                };
+            };
+
+            const drawIncrementalSegment = (fromPt, toPt, stroke) => {
+                const ctx = canvas.getContext('2d');
+                if (!ctx) return;
+                const dpr = window.devicePixelRatio || 1;
+                ctx.save();
+                ctx.strokeStyle = stroke.color;
+                ctx.lineWidth = stroke.width * dpr;
+                if (stroke.type === 'dashed-arrow') {
+                    ctx.setLineDash([8 * dpr, 6 * dpr]);
+                }
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+                ctx.beginPath();
+                ctx.moveTo(fromPt.x * canvas.width, fromPt.y * canvas.height);
+                ctx.lineTo(toPt.x * canvas.width, toPt.y * canvas.height);
+                ctx.stroke();
+                ctx.restore();
+            };
+
+            const eraseAtNormalizedPos = (pos) => {
+                const rect = cachedRect || canvas.getBoundingClientRect();
+                if (!rect || rect.width === 0 || rect.height === 0) return;
+                const targetX = pos.x * rect.width;
+                const targetY = pos.y * rect.height;
+
+                // 点(px, py)と線分(x1, y1)-(x2, y2)の最短距離を計算
+                const distToSegmentPx = (px, py, x1, y1, x2, y2) => {
+                    const dx = x2 - x1;
+                    const dy = y2 - y1;
+                    const lenSq = dx * dx + dy * dy;
+                    if (lenSq === 0) return Math.hypot(px - x1, py - y1);
+                    const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
+                    return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+                };
+
+                const beforeLen = state.drawStrokes.length;
+                state.drawStrokes = state.drawStrokes.filter(stroke => {
+                    const pts = stroke.points || [];
+                    if (pts.length === 0) return false;
+                    // 線の太さも考慮して判定幅を調整
+                    const thresholdPx = Math.max(20, (stroke.width || 4) * 2.2);
+
+                    if (pts.length === 1) {
+                        const px = pts[0].x * rect.width;
+                        const py = pts[0].y * rect.height;
+                        return Math.hypot(px - targetX, py - targetY) > thresholdPx;
+                    }
+                    for (let i = 0; i < pts.length - 1; i++) {
+                        const x1 = pts[i].x * rect.width;
+                        const y1 = pts[i].y * rect.height;
+                        const x2 = pts[i + 1].x * rect.width;
+                        const y2 = pts[i + 1].y * rect.height;
+                        if (distToSegmentPx(targetX, targetY, x1, y1, x2, y2) <= thresholdPx) {
+                            return false;
+                        }
+                    }
+                    return true;
+                });
+
+                if (state.drawStrokes.length !== beforeLen) {
+                    if (!eraserHistorySaved) {
+                        eraserHistorySaved = true;
+                    }
+                    redrawDrawCanvas();
+                }
+            };
+
+            const beginStrokeAt = (clientX, clientY, pointerId) => {
+                closePenOptionsPopover();
+                closeCourtModeMenu();
+
+                if (canvas.width === 0 || canvas.height === 0) syncAllCanvases();
+                cachedRect = canvas.getBoundingClientRect();
+
+                isPointerActive = true;
+                activePointerId = pointerId;
+                eraserHistorySaved = false;
+                isStraightSnapped = false;
+                clearSnapTimer();
+
+                const pos = getNormPosFromClient(clientX, clientY);
+
+                if (state.toolMode === 'eraser') {
+                    const snapBeforeErase = createBoardSnapshot();
+                    eraseAtNormalizedPos(pos);
+                    if (eraserHistorySaved) {
+                        pushUndoHistory(snapBeforeErase);
+                    }
+                    return;
+                }
+
+                const snapBeforeDraw = createBoardSnapshot();
+
+                currentStroke = {
+                    type: state.toolMode === 'pen-arrow' ? 'arrow' : (state.toolMode === 'pen-dashed' ? 'dashed-arrow' : 'line'),
+                    color: state.penColor,
+                    width: state.penWidth,
+                    points: [pos]
+                };
+                state.drawStrokes.push(currentStroke);
+
+                const ctx = canvas.getContext('2d');
+                if (ctx) {
+                    const dpr = window.devicePixelRatio || 1;
+                    ctx.save();
+                    ctx.fillStyle = currentStroke.color;
+                    ctx.beginPath();
+                    ctx.arc(pos.x * canvas.width, pos.y * canvas.height, (currentStroke.width * dpr) / 2, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                }
+
+                pushUndoHistory(snapBeforeDraw);
+            };
+
+            const moveStrokeTo = (clientX, clientY) => {
+                const pos = getNormPosFromClient(clientX, clientY);
+
+                if (state.toolMode === 'eraser') {
+                    eraseAtNormalizedPos(pos);
+                    return;
+                }
+
+                if (!currentStroke) return;
+                const pts = currentStroke.points;
+                const last = pts[pts.length - 1];
+                if (isStraightSnapped) {
+                    currentStroke.points = [pts[0], pos];
+                    redrawDrawCanvas();
+                    return;
+                }
+
+                if (Math.hypot(pos.x - last.x, pos.y - last.y) > 0.0005) {
+                    pts.push(pos);
+                    drawIncrementalSegment(last, pos, currentStroke);
+                    scheduleSnapTimer(pos);
+                }
+            };
+
+            const finishStroke = () => {
+                if (!isPointerActive) return;
+                clearSnapTimer();
+                const needsArrowHead = currentStroke && (currentStroke.type === 'arrow' || currentStroke.type === 'dashed-arrow');
+                isPointerActive = false;
+                activePointerId = null;
+                currentStroke = null;
+                cachedRect = null;
+                isStraightSnapped = false;
+                if (needsArrowHead) {
+                    redrawDrawCanvas();
+                }
+            };
+
+            canvas.addEventListener('pointerdown', (e) => {
+                if (state.toolMode === 'move') return;
+                if (e.pointerType === 'mouse' && e.button !== 0) return;
+                e.preventDefault();
+                e.stopPropagation();
+
+                if (isPointerActive) finishStroke();
+
+                try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+                beginStrokeAt(e.clientX, e.clientY, e.pointerId);
+            }, { passive: false });
+
+            canvas.addEventListener('pointermove', (e) => {
+                if (!isPointerActive || e.pointerId !== activePointerId) return;
+                e.preventDefault();
+
+                const events = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [e];
+                const sampleList = events.length > 0 ? events : [e];
+                for (let i = 0; i < sampleList.length; i++) {
+                    moveStrokeTo(sampleList[i].clientX, sampleList[i].clientY);
+                }
+            }, { passive: false });
+
+            const onPointerEnd = (e) => {
+                if (!isPointerActive) return;
+                if (e.pointerId !== undefined && activePointerId !== null && e.pointerId !== activePointerId) return;
+                try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
+                finishStroke();
+            };
+
+            canvas.addEventListener('pointerup', onPointerEnd);
+            canvas.addEventListener('pointercancel', onPointerEnd);
+            canvas.addEventListener('lostpointercapture', () => {
+                if (isPointerActive) finishStroke();
+            });
+
+            canvas.addEventListener('touchstart', (e) => {
+                if (state.toolMode === 'move') return;
+                e.preventDefault();
+            }, { passive: false });
+
+            canvas.addEventListener('touchmove', (e) => {
+                if (state.toolMode === 'move') return;
+                e.preventDefault();
+            }, { passive: false });
+        }
+
+        function redrawDrawCanvas() {
+            const canvas = document.getElementById('draw-canvas');
+            if (!canvas || canvas.width === 0 || canvas.height === 0) return;
+
+            const ctx = canvas.getContext('2d');
+            const dpr = window.devicePixelRatio || 1;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            state.drawStrokes.forEach(stroke => {
+                if (!stroke.points || stroke.points.length === 0) return;
+
+                ctx.save();
+                ctx.strokeStyle = stroke.color;
+                ctx.fillStyle = stroke.color;
+                ctx.lineWidth = stroke.width * dpr;
+                if (stroke.type === 'dashed-arrow') {
+                    ctx.setLineDash([8 * dpr, 6 * dpr]);
+                }
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+
+                const pts = stroke.points.map(p => ({
+                    x: p.x * canvas.width,
+                    y: p.y * canvas.height
+                }));
+
+                if (pts.length === 1) {
+                    ctx.beginPath();
+                    ctx.arc(pts[0].x, pts[0].y, (stroke.width * dpr) / 2, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                    return;
+                }
+
+                ctx.beginPath();
+                ctx.moveTo(pts[0].x, pts[0].y);
+                for (let i = 1; i < pts.length; i++) {
+                    ctx.lineTo(pts[i].x, pts[i].y);
+                }
+                ctx.stroke();
+
+                if ((stroke.type === 'arrow' || stroke.type === 'dashed-arrow') && pts.length >= 2) {
+                    ctx.setLineDash([]);
+                    const endPt = pts[pts.length - 1];
+                    let refPt = pts[0];
+                    for (let i = pts.length - 2; i >= 0; i--) {
+                        if (Math.hypot(endPt.x - pts[i].x, endPt.y - pts[i].y) >= 12 * dpr) {
+                            refPt = pts[i];
+                            break;
+                        }
+                    }
+
+                    const angle = Math.atan2(endPt.y - refPt.y, endPt.x - refPt.x);
+                    const headLen = Math.max(13 * dpr, stroke.width * 3.4 * dpr);
+
+                    ctx.beginPath();
+                    ctx.moveTo(endPt.x, endPt.y);
+                    ctx.lineTo(
+                        endPt.x - headLen * Math.cos(angle - Math.PI / 6),
+                        endPt.y - headLen * Math.sin(angle - Math.PI / 6)
+                    );
+                    ctx.lineTo(
+                        endPt.x - headLen * Math.cos(angle + Math.PI / 6),
+                        endPt.y - headLen * Math.sin(angle + Math.PI / 6)
+                    );
+                    ctx.closePath();
+                    ctx.fill();
+                }
+
+                ctx.restore();
+            });
+        }
+
+        function toggleCourtModeMenu(event) {
+            if (event) event.stopPropagation();
+            const popover = document.getElementById('court-mode-popover');
+            const btn = document.getElementById('btn-court-mode-trigger');
+            if (!popover || !btn) return;
+
+            if (!popover.classList.contains('hidden')) {
+                popover.classList.add('hidden');
+                return;
+            }
+
+            const rect = btn.getBoundingClientRect();
+            popover.style.top = `${rect.bottom + 6}px`;
+            popover.style.left = `${Math.max(8, rect.left)}px`;
+            popover.classList.remove('hidden');
+        }
+
+        function closeCourtModeMenu() {
+            const popover = document.getElementById('court-mode-popover');
+            if (popover) popover.classList.add('hidden');
+        }
+
+        function selectCourtModeFromMenu(mode) {
+            closeCourtModeMenu();
+            switchCourtMode(mode);
+        }
+
+        function updateCourtModeButtons() {
+            const labelEl = document.getElementById('court-mode-label');
+
+            const currentMode = state.courtMode === 'half' ? 'half-top' : state.courtMode;
+            const modeNames = {
+                'half-top': '半面(上)',
+                'half-bottom': '半面(下)',
+                'full': '全面'
+            };
+            if (labelEl) {
+                labelEl.textContent = modeNames[currentMode] || '半面(上)';
+            }
+
+            document.querySelectorAll('.court-opt-btn').forEach(optBtn => {
+                const opt = optBtn.dataset.courtOpt;
+                const checkIcon = optBtn.querySelector('i');
+                if (opt === currentMode) {
+                    optBtn.className = 'court-opt-btn w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-bold text-white bg-amber-600 flex items-center justify-between mt-0.5 first:mt-0 transition';
+                    if (checkIcon) checkIcon.classList.remove('hidden');
+                } else {
+                    optBtn.className = 'court-opt-btn w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-200 hover:bg-slate-700 flex items-center justify-between mt-0.5 first:mt-0 transition';
+                    if (checkIcon) checkIcon.classList.add('hidden');
+                }
+            });
+        }
+
+        function switchCourtMode(mode) {
+            state.courtMode = mode;
+
+            if (mode === 'half-top' || mode === 'half') {
+                if (state.allyFormation === 'none' || ['man-to-man', '2-3-zone', '3-2-zone'].includes(state.allyFormation)) {
+                    state.allyFormation = '5-out';
+                }
+                if (state.enemyFormation === 'none' || ['5-out', '4-out-1-in', 'horns'].includes(state.enemyFormation)) {
+                    state.enemyFormation = 'man-to-man';
+                }
+            } else if (mode === 'half-bottom') {
+                if (state.allyFormation === 'none' || ['5-out', '4-out-1-in', 'horns'].includes(state.allyFormation)) {
+                    state.allyFormation = 'man-to-man';
+                }
+                if (state.enemyFormation === 'none' || ['man-to-man', '2-3-zone', '3-2-zone'].includes(state.enemyFormation)) {
+                    state.enemyFormation = '5-out';
+                }
+            } else if (mode === 'full') {
+                if (state.allyFormation === 'none') state.allyFormation = '5-out';
+                if (state.enemyFormation === 'none') state.enemyFormation = 'man-to-man';
+            }
+
+            const allySelect = document.getElementById('select-formation-ally');
+            const enemySelect = document.getElementById('select-formation-enemy');
+            if (allySelect) allySelect.value = state.allyFormation;
+            if (enemySelect) enemySelect.value = state.enemyFormation;
+
+            updateCourtModeButtons();
+
+            state.ghostTrails = [];
+            state.activeGhostDraft = null;
+            state.ghostArmedPlayerId = null;
+            state.selectedPlayerIds = [];
+            state.isBallSelected = false;
+            applyTeamPositions('ally');
+            applyTeamPositions('enemy');
+            resetBallPosition();
+
+            renderPitchLines();
+            resizePitch();
+            renderTokens();
+        }
+
+        function handlePenButtonClick(mode, event) {
+            if (event) event.stopPropagation();
+            const popover = document.getElementById('pen-options-popover');
+            const wasSameMode = (state.toolMode === mode);
+
+            setToolMode(mode);
+
+            if (popover) {
+                if (wasSameMode && !popover.classList.contains('hidden')) {
+                    closePenOptionsPopover();
+                } else {
+                    openPenOptionsPopover(mode, event?.currentTarget);
+                }
+            }
+        }
+
+        function openPenOptionsPopover(mode, anchorBtn) {
+            const popover = document.getElementById('pen-options-popover');
+            const titleEl = document.getElementById('pen-options-title');
+            if (!popover) return;
+
+            if (titleEl) {
+                if (mode === 'pen-arrow') titleEl.textContent = '矢印の太さ・カラー';
+                else if (mode === 'pen-dashed') titleEl.textContent = 'パス破線矢印の太さ・カラー';
+                else titleEl.textContent = '線の太さ・カラー';
+            }
+
+            if (anchorBtn) {
+                const rect = anchorBtn.getBoundingClientRect();
+                popover.style.top = `${rect.bottom + 6}px`;
+                popover.style.left = `${Math.max(8, Math.min(window.innerWidth - 295, rect.left - 24))}px`;
+            }
+            popover.classList.remove('hidden');
+        }
+
+        function closePenOptionsPopover() {
+            const popover = document.getElementById('pen-options-popover');
+            if (popover) popover.classList.add('hidden');
+        }
+
+        function setToolMode(mode) {
+            state.toolMode = mode;
+            const wrapper = document.getElementById('pitch-wrapper');
+            const indicator = document.getElementById('mode-indicator');
+
+            if (mode === 'move' || mode === 'eraser') {
+                closePenOptionsPopover();
+            }
+
+            if (wrapper) {
+                wrapper.classList.remove('move-mode-active', 'draw-mode-active', 'eraser-mode-active');
+                if (mode === 'move') {
+                    wrapper.classList.add('move-mode-active');
+                } else if (mode === 'eraser') {
+                    wrapper.classList.add('eraser-mode-active');
+                } else {
+                    wrapper.classList.add('draw-mode-active');
+                }
+            }
+
+            if (indicator) {
+                if (mode === 'move') {
+                    indicator.className = 'absolute top-2 left-2.5 z-30 pointer-events-none bg-blue-600/85 backdrop-blur-xs text-white text-[11px] font-bold px-2.5 py-0.5 rounded-full shadow border border-white/20';
+                    indicator.innerHTML = '<i class="fa-solid fa-hand-pointer mr-1"></i>現在：選手移動モード（背景長押しで囲み一括移動／ダブルタップで残像／2秒長押しで名前）';
+                } else if (mode === 'eraser') {
+                    indicator.className = 'absolute top-2 left-2.5 z-30 pointer-events-none bg-rose-600/90 backdrop-blur-xs text-white text-[11px] font-bold px-2.5 py-0.5 rounded-full shadow border border-white/20';
+                    indicator.innerHTML = '<i class="fa-solid fa-eraser mr-1"></i>現在：消去ペンモード（消したい線や矢印をなぞると部分消去できます）';
+                } else {
+                    indicator.className = 'absolute top-2 left-2.5 z-30 pointer-events-none bg-amber-500/90 backdrop-blur-xs text-slate-950 text-[11px] font-bold px-2.5 py-0.5 rounded-full shadow border border-white/20';
+                    if (mode === 'pen-arrow') {
+                        indicator.innerHTML = '<i class="fa-solid fa-arrow-right-long mr-1"></i>現在：矢印ペンモード（終点に自動で矢頭がつきます）';
+                    } else if (mode === 'pen-dashed') {
+                        indicator.innerHTML = '<i class="fa-solid fa-ellipsis mr-1"></i>現在：パス破線矢印モード（パスコースの指示に最適）';
+                    } else {
+                        indicator.innerHTML = '<i class="fa-solid fa-pen mr-1"></i>現在：フリーハンド線モード（選手の上からも描画可能）';
+                    }
+                }
+            }
+
+            const buttons = {
+                'move': document.getElementById('btn-tool-move'),
+                'pen-line': document.getElementById('btn-tool-line'),
+                'pen-arrow': document.getElementById('btn-tool-arrow'),
+                'pen-dashed': document.getElementById('btn-tool-dashed'),
+                'eraser': document.getElementById('btn-tool-eraser')
+            };
+
+            Object.entries(buttons).forEach(([key, btn]) => {
+                if (!btn) return;
+                if (key === mode) {
+                    if (key === 'move') btn.className = 'px-2 py-1 rounded-md text-xs font-bold transition bg-blue-600 text-white shadow-xs';
+                    else if (key === 'eraser') btn.className = 'px-2 py-1 rounded-md text-xs font-bold transition bg-rose-600 text-white shadow-xs';
+                    else btn.className = 'px-2 py-1 rounded-md text-xs font-bold transition bg-amber-500 text-slate-950 shadow-xs flex items-center gap-1';
+                } else {
+                    if (key === 'pen-line' || key === 'pen-arrow' || key === 'pen-dashed') {
+                        btn.className = 'px-2 py-1 rounded-md text-xs font-bold transition text-slate-300 hover:text-white flex items-center gap-1';
+                    } else {
+                        btn.className = 'px-2 py-1 rounded-md text-xs font-bold transition text-slate-300 hover:text-white';
+                    }
+                }
+            });
+        }
+
+        function setPenWidth(w) {
+            state.penWidth = w;
+            document.querySelectorAll('.pen-width-btn').forEach(btn => {
+                if (parseFloat(btn.dataset.width) === w) {
+                    btn.className = 'pen-width-btn px-2 py-1 rounded text-xs font-bold bg-slate-600 text-white transition';
+                } else {
+                    btn.className = 'pen-width-btn px-2 py-1 rounded text-xs font-bold text-slate-400 hover:text-white transition';
+                }
+            });
+            if (state.toolMode === 'move' || state.toolMode === 'eraser') {
+                setToolMode('pen-line');
+            }
+        }
+
+        function setPenColor(color) {
+            state.penColor = color;
+            document.querySelectorAll('.pen-color-btn').forEach(btn => {
+                if (btn.dataset.color === color) {
+                    btn.classList.add('border-amber-400', 'scale-110');
+                    if (color !== '#0f172a') btn.classList.remove('border-transparent');
+                } else {
+                    btn.classList.remove('border-amber-400', 'scale-110');
+                    if (btn.dataset.color !== '#0f172a') btn.classList.add('border-transparent');
+                }
+            });
+            document.querySelectorAll('.pen-active-dot').forEach(dot => {
+                dot.style.backgroundColor = color;
+            });
+            if (state.toolMode === 'move' || state.toolMode === 'eraser') {
+                setToolMode('pen-line');
+            }
+        }
+
+        function togglePropsPopover(event) {
+            if (event) event.stopPropagation();
+            const popover = document.getElementById('props-popover');
+            const btn = document.getElementById('btn-props-trigger');
+            if (!popover || !btn) return;
+
+            if (!popover.classList.contains('hidden')) {
+                popover.classList.add('hidden');
+                return;
+            }
+
+            closePenOptionsPopover();
+            closeCourtModeMenu();
+
+            const rect = btn.getBoundingClientRect();
+            popover.style.top = `${rect.bottom + 6}px`;
+            popover.style.left = `${Math.max(8, Math.min(window.innerWidth - 270, rect.left - 80))}px`;
+            popover.classList.remove('hidden');
+        }
+
+        function closePropsPopover() {
+            const popover = document.getElementById('props-popover');
+            if (popover) popover.classList.add('hidden');
+        }
+
+        function getPropInnerHtml(type) {
+            switch (type) {
+                case 'cone-orange':
+                    return `<svg viewBox="0 0 36 36" class="w-8 h-8 pointer-events-none drop-shadow">
+                        <polygon points="18,4 30,28 6,28" fill="#f97316" stroke="#ffffff" stroke-width="2.2" stroke-linejoin="round" />
+                        <rect x="4" y="27" width="28" height="4.5" rx="2" fill="#ea580c" stroke="#ffffff" stroke-width="1.5" />
+                        <line x1="12" y1="18" x2="24" y2="18" stroke="#ffffff" stroke-width="2.8" stroke-linecap="round" />
+                    </svg>`;
+                case 'cone-yellow':
+                    return `<svg viewBox="0 0 36 36" class="w-8 h-8 pointer-events-none drop-shadow">
+                        <polygon points="18,4 30,28 6,28" fill="#facc15" stroke="#1e293b" stroke-width="2.2" stroke-linejoin="round" />
+                        <rect x="4" y="27" width="28" height="4.5" rx="2" fill="#eab308" stroke="#1e293b" stroke-width="1.5" />
+                        <line x1="12" y1="18" x2="24" y2="18" stroke="#1e293b" stroke-width="2.8" stroke-linecap="round" />
+                    </svg>`;
+                case 'disc-sky':
+                    return `<svg viewBox="0 0 36 36" class="w-8 h-8 pointer-events-none drop-shadow">
+                        <ellipse cx="18" cy="20" rx="13" ry="8" fill="#38bdf8" stroke="#ffffff" stroke-width="2.2" />
+                        <ellipse cx="18" cy="18" rx="4.5" ry="2.5" fill="#0284c7" stroke="#ffffff" stroke-width="1.5" />
+                    </svg>`;
+                case 'ball':
+                    return `<div class="w-7 h-7 rounded-full bg-[#ea580c] border-2 border-[#1e293b] shadow flex items-center justify-center overflow-hidden pointer-events-none">
+                        <svg viewBox="0 0 100 100" class="w-full h-full block">
+                            <circle cx="50" cy="50" r="48" fill="#ea580c" />
+                            <g stroke="#1e293b" stroke-width="5" fill="none">
+                                <line x1="50" y1="2" x2="50" y2="98" />
+                                <line x1="2" y1="50" x2="98" y2="50" />
+                                <path d="M 18 14 C 40 34, 40 66, 18 86" />
+                                <path d="M 82 14 C 60 34, 60 66, 82 86" />
+                            </g>
+                        </svg>
+                    </div>`;
+                case 'star':
+                    return `<div class="w-7 h-7 flex items-center justify-center text-2xl text-yellow-400 drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)] pointer-events-none">★</div>`;
+                case 'cross':
+                    return `<div class="w-7 h-7 flex items-center justify-center text-2xl font-black text-rose-500 drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)] pointer-events-none">✕</div>`;
+                case 'num-1':
+                    return `<div class="w-7 h-7 rounded-full bg-slate-950/90 border-2 border-emerald-400 text-emerald-300 text-sm font-black flex items-center justify-center shadow pointer-events-none">1</div>`;
+                case 'num-2':
+                    return `<div class="w-7 h-7 rounded-full bg-slate-950/90 border-2 border-sky-400 text-sky-300 text-sm font-black flex items-center justify-center shadow pointer-events-none">2</div>`;
+                case 'num-3':
+                    return `<div class="w-7 h-7 rounded-full bg-slate-950/90 border-2 border-amber-400 text-amber-300 text-sm font-black flex items-center justify-center shadow pointer-events-none">3</div>`;
+                case 'num-4':
+                    return `<div class="w-7 h-7 rounded-full bg-slate-950/90 border-2 border-purple-400 text-purple-300 text-sm font-black flex items-center justify-center shadow pointer-events-none">4</div>`;
+                case 'num-5':
+                    return `<div class="w-7 h-7 rounded-full bg-slate-950/90 border-2 border-rose-400 text-rose-300 text-sm font-black flex items-center justify-center shadow pointer-events-none">5</div>`;
+                default:
+                    return '';
+            }
+        }
+
+        function addPropItem(type) {
+            pushUndoHistory();
+            const offset = ((state.props.length % 5) - 2) * 4;
+            const newProp = {
+                id: `prop_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+                type,
+                x: Math.max(10, Math.min(90, 50 + offset)),
+                y: Math.max(10, Math.min(90, 50 + offset))
+            };
+            state.props.push(newProp);
+            if (state.toolMode !== 'move') {
+                setToolMode('move');
+            }
+            closePropsPopover();
+            renderTokens();
+        }
+
+        function clearAllProps() {
+            if (state.props.length > 0) {
+                pushUndoHistory();
+                state.props = [];
+                renderTokens();
+            }
+            closePropsPopover();
+        }
+
+        function attachPropEvents(el, prop) {
+            let isDown = false;
+            let hasMoved = false;
+            let startClientX = 0;
+            let startClientY = 0;
+            let preSnap = null;
+            let holdAnimId = null;
+            let holdStartTime = 0;
+            let ringObj = null;
+            const DELETE_HOLD_MS = 600;
+
+            const cleanupHoldUI = () => {
+                if (holdAnimId) {
+                    cancelAnimationFrame(holdAnimId);
+                    holdAnimId = null;
+                }
+                if (ringObj && ringObj.svg && ringObj.svg.parentNode) {
+                    ringObj.svg.parentNode.removeChild(ringObj.svg);
+                }
+                ringObj = null;
+            };
+
+            el.addEventListener('pointerdown', (e) => {
+                if (state.toolMode !== 'move') return;
+                e.preventDefault();
+                e.stopPropagation();
+
+                isDown = true;
+                hasMoved = false;
+                startClientX = e.clientX;
+                startClientY = e.clientY;
+                preSnap = createBoardSnapshot();
+                holdStartTime = performance.now();
+
+                try { el.setPointerCapture(e.pointerId); } catch (_) {}
+
+                ringObj = createRingSVG('#ef4444');
+                el.appendChild(ringObj.svg);
+
+                const step = (now) => {
+                    if (!isDown || hasMoved) return;
+                    const progress = Math.min(1, (now - holdStartTime) / DELETE_HOLD_MS);
+                    if (ringObj) {
+                        ringObj.fgCircle.setAttribute(
+                            'stroke-dashoffset',
+                            `${ringObj.circumference * (1 - progress)}`
+                        );
+                    }
+                    if (progress >= 1) {
+                        isDown = false;
+                        cleanupHoldUI();
+                        pushUndoHistory(preSnap);
+                        state.props = state.props.filter(p => p.id !== prop.id);
+                        renderTokens();
+                    } else {
+                        holdAnimId = requestAnimationFrame(step);
+                    }
+                };
+                holdAnimId = requestAnimationFrame(step);
+            });
+
+            el.addEventListener('pointermove', (e) => {
+                if (!isDown) return;
+                if (!hasMoved && Math.hypot(e.clientX - startClientX, e.clientY - startClientY) > 6) {
+                    hasMoved = true;
+                    el.classList.add('dragging');
+                    cleanupHoldUI();
+                }
+                if (!hasMoved) return;
+
+                const wrapper = document.getElementById('pitch-wrapper');
+                const rect = wrapper.getBoundingClientRect();
+                const pctX = Math.max(2, Math.min(98, ((e.clientX - rect.left) / rect.width) * 100));
+                const pctY = Math.max(2, Math.min(98, ((e.clientY - rect.top) / rect.height) * 100));
+                prop.x = pctX;
+                prop.y = pctY;
+                el.style.left = `${pctX}%`;
+                el.style.top = `${pctY}%`;
+            });
+
+            const finish = (e) => {
+                if (!isDown) return;
+                isDown = false;
+                el.classList.remove('dragging');
+                cleanupHoldUI();
+                try { el.releasePointerCapture(e.pointerId); } catch (_) {}
+                if (hasMoved && preSnap) {
+                    pushUndoHistory(preSnap);
+                }
+                preSnap = null;
+            };
+
+            el.addEventListener('pointerup', finish);
+            el.addEventListener('pointercancel', finish);
+        }
+
+        function undoLastAction() {
+            if (state.undoHistory.length === 0) return;
+            const prev = state.undoHistory.pop();
+            state.players = prev.players;
+            if (prev.benchPlayers) {
+                state.benchPlayers = prev.benchPlayers;
+            }
+            state.ball = prev.ball;
+            state.drawStrokes = prev.drawStrokes;
+            state.ghostTrails = prev.ghostTrails;
+            state.props = prev.props ? JSON.parse(JSON.stringify(prev.props)) : [];
+            state.activeGhostDraft = null;
+            state.ghostArmedPlayerId = null;
+            state.selectedPlayerIds = [];
+            state.isBallSelected = false;
+
+            redrawDrawCanvas();
+            redrawTrailCanvas();
+            renderTokens();
+            renderBenchTrays();
+        }
+
+        function clearLinesAndGhosts() {
+            if (state.drawStrokes.length > 0 || state.ghostTrails.length > 0 || state.props.length > 0) {
+                pushUndoHistory();
+            }
+            state.drawStrokes = [];
+            state.ghostTrails = [];
+            state.props = [];
+            state.activeGhostDraft = null;
+            state.ghostArmedPlayerId = null;
+            redrawDrawCanvas();
+            redrawTrailCanvas();
+            renderTokens();
+        }
+
+        function resetAllPositions() {
+            pushUndoHistory();
+            state.ghostTrails = [];
+            state.props = [];
+            state.activeGhostDraft = null;
+            state.ghostArmedPlayerId = null;
+            state.selectedPlayerIds = [];
+            state.isBallSelected = false;
+            applyTeamPositions('ally');
+            applyTeamPositions('enemy');
+            resetBallPosition();
+            redrawTrailCanvas();
+            renderTokens();
+        }
+
+        function openEditModal(playerId) {
+            const player = state.players.find(p => p.id === playerId);
+            if (!player) return;
+
+            state.editingPlayerId = playerId;
+            const modal = document.getElementById('name-edit-modal');
+            const badge = document.getElementById('modal-player-badge');
+            const title = document.getElementById('modal-player-title');
+            const input = document.getElementById('input-player-name');
+
+            const uniform = getTeamUniform(player.team);
+            badge.style.backgroundColor = getPlayerColor(player.team);
+            title.textContent = `${uniform.label}チーム（#${player.index + 1}）の生徒名`;
+            input.value = player.name || '';
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            setTimeout(() => input.focus(), 60);
+        }
+
+        function closeEditModal() {
+            const modal = document.getElementById('name-edit-modal');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+            state.editingPlayerId = null;
+        }
+
+        function saveSinglePlayerName() {
+            if (!state.editingPlayerId) return;
+            const player = state.players.find(p => p.id === state.editingPlayerId);
+            if (player) {
+                const val = document.getElementById('input-player-name').value.trim();
+                player.name = val;
+            }
+            renderTokens();
+            closeEditModal();
+        }
+
+        function clearSinglePlayerName() {
+            const input = document.getElementById('input-player-name');
+            if (input) input.value = '';
+            saveSinglePlayerName();
+        }
+
+        function openRosterModal() {
+            const modal = document.getElementById('roster-modal');
+            const allyList = document.getElementById('roster-ally-list');
+            const enemyList = document.getElementById('roster-enemy-list');
+            const allyBenchList = document.getElementById('roster-ally-bench-list');
+            const enemyBenchList = document.getElementById('roster-enemy-bench-list');
+
+            const allyUniform = getTeamUniform('ally');
+            const enemyUniform = getTeamUniform('enemy');
+
+            const allyHeader = document.getElementById('roster-ally-header');
+            const enemyHeader = document.getElementById('roster-enemy-header');
+            if (allyHeader) {
+                allyHeader.innerHTML = `<span class="w-3 h-3 rounded-full border border-white inline-block shrink-0" style="background-color:${allyUniform.fp}"></span>${allyUniform.label}チーム（左 / 下）`;
+            }
+            if (enemyHeader) {
+                enemyHeader.innerHTML = `<span class="w-3 h-3 rounded-full border border-white inline-block shrink-0" style="background-color:${enemyUniform.fp}"></span>${enemyUniform.label}チーム（右 / 上）`;
+            }
+
+            allyList.innerHTML = '';
+            enemyList.innerHTML = '';
+            if (allyBenchList) allyBenchList.innerHTML = '';
+            if (enemyBenchList) enemyBenchList.innerHTML = '';
+
+            const posLabels = ['PG', 'SG', 'SF', 'PF', 'C'];
+            state.players.filter(p => !p.isExtra).forEach(p => {
+                const row = document.createElement('div');
+                row.className = 'flex items-center gap-2 min-w-0';
+
+                const dotColor = getPlayerColor(p.team);
+                const dotBorder = dotColor === '#FFFFFF' ? 'border-slate-400' : 'border-white';
+                const posTag = posLabels[p.index] || 'FP';
+                const label = `#${p.index + 1} (${posTag})`;
+
+                row.innerHTML = `
+                    <span class="w-3 h-3 rounded-full border ${dotBorder} shrink-0" style="background-color:${dotColor}"></span>
+                    <span class="text-xs text-slate-300 font-bold w-14 shrink-0">${label}</span>
+                    <input type="text" data-roster-id="${p.id}" maxlength="10" value="${escapeHtml(p.name || '')}" placeholder="空欄（無地）"
+                        class="flex-1 min-w-0 w-full px-2.5 py-1 bg-slate-800 border border-slate-600 rounded-lg text-xs text-white font-bold focus:outline-none focus:border-indigo-400">
+                `;
+
+                if (p.team === 'ally') allyList.appendChild(row);
+                else enemyList.appendChild(row);
+            });
+
+            ['ally', 'enemy'].forEach(team => {
+                const targetEl = team === 'ally' ? allyBenchList : enemyBenchList;
+                if (!targetEl) return;
+                const dotColor = getTeamUniform(team).fp;
+                const dotBorder = dotColor === '#FFFFFF' ? 'border-slate-400' : 'border-white';
+                const benchArr = state.benchPlayers[team] || Array(BENCH_COUNT).fill('');
+
+                for (let bIdx = 0; bIdx < BENCH_COUNT; bIdx++) {
+                    const row = document.createElement('div');
+                    row.className = 'flex items-center gap-2 min-w-0';
+                    const num = COURT_PLAYER_COUNT + 1 + bIdx;
+                    const val = benchArr[bIdx] || '';
+
+                    row.innerHTML = `
+                        <span class="w-3 h-3 rounded-full border ${dotBorder} shrink-0 opacity-85" style="background-color:${dotColor}"></span>
+                        <span class="text-xs text-amber-300/90 font-bold w-14 shrink-0">#${num} SUB</span>
+                        <input type="text" data-roster-id="${team}-bench-${bIdx}" maxlength="10" value="${escapeHtml(val)}" placeholder="ベンチ（空欄可）"
+                            class="flex-1 min-w-0 w-full px-2.5 py-1 bg-slate-800/80 border border-slate-600/80 rounded-lg text-xs text-white font-bold focus:outline-none focus:border-amber-400">
+                    `;
+                    targetEl.appendChild(row);
+                }
+            });
+
+            renderRosterPresets();
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeRosterModal() {
+            const modal = document.getElementById('roster-modal');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+        }
+
+        function clearTeamNames(team) {
+            document.querySelectorAll(`input[data-roster-id^="${team}-"]`).forEach(input => {
+                input.value = '';
+            });
+        }
+
+        function saveRosterNames() {
+            document.querySelectorAll('input[data-roster-id]').forEach(input => {
+                const rid = input.dataset.rosterId;
+                const val = input.value.trim();
+                const benchMatch = rid.match(/^(ally|enemy)-bench-(\d+)$/);
+                if (benchMatch) {
+                    const t = benchMatch[1];
+                    const idx = Number(benchMatch[2]);
+                    if (state.benchPlayers[t]) {
+                        state.benchPlayers[t][idx] = val;
+                    }
+                } else {
+                    const player = state.players.find(p => p.id === rid);
+                    if (player) {
+                        player.name = val;
+                    }
+                }
+            });
+            renderTokens();
+            renderBenchTrays();
+            closeRosterModal();
+        }
+
+        function showRosterToast(msg) {
+            const el = document.getElementById('roster-toast-msg');
+            if (!el) return;
+            el.textContent = msg;
+            setTimeout(() => { if (el.textContent === msg) el.textContent = ''; }, 2800);
+        }
+
+        function renderRosterPresets() {
+            const container = document.getElementById('roster-presets-container');
+            if (!container) return;
+
+            if (state.savedRosters.length === 0) {
+                container.innerHTML = '<span class="text-[11px] text-slate-400">※ここに登録したクラス・チーム名簿（5名＋ベンチ5名）が並び、ワンタップで呼び出せます</span>';
+                return;
+            }
+
+            container.innerHTML = state.savedRosters.map(preset => `
+                <div class="inline-flex items-center bg-slate-800 border border-indigo-500/40 rounded-lg overflow-hidden">
+                    <button type="button" onclick="applyRosterPreset('${preset.id}')" class="px-2.5 py-1 text-xs font-bold text-indigo-200 hover:bg-indigo-600 hover:text-white transition flex items-center gap-1" title="この名簿を現在の入力欄に呼び出す">
+                        <i class="fa-solid fa-user-check text-[10px]"></i>
+                        <span>${escapeHtml(preset.title)}</span>
+                    </button>
+                    <button type="button" onclick="deleteRosterPreset('${preset.id}')" class="px-1.5 py-1 text-[11px] text-slate-400 hover:text-rose-400 hover:bg-slate-700 transition" title="この名簿を削除">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        function saveRosterPreset() {
+            const titleInput = document.getElementById('input-roster-preset-name');
+            const title = (titleInput?.value || '').trim() || `名簿 ${state.savedRosters.length + 1}`;
+
+            const namesMap = {};
+            document.querySelectorAll('input[data-roster-id]').forEach(input => {
+                namesMap[input.dataset.rosterId] = input.value.trim();
+            });
+
+            state.savedRosters.unshift({
+                id: `roster_${Date.now()}`,
+                title,
+                names: namesMap
+            });
+            if (titleInput) titleInput.value = '';
+            renderRosterPresets();
+            showRosterToast(`「${title}」を名簿登録しました`);
+        }
+
+        function applyRosterPreset(presetId) {
+            const preset = state.savedRosters.find(r => r.id === presetId);
+            if (!preset) return;
+            document.querySelectorAll('input[data-roster-id]').forEach(input => {
+                input.value = preset.names[input.dataset.rosterId] || '';
+            });
+            showRosterToast(`「${preset.title}」を読み込みました（「反映する」でボードへ適用）`);
+        }
+
+        function deleteRosterPreset(presetId) {
+            state.savedRosters = state.savedRosters.filter(r => r.id !== presetId);
+            renderRosterPresets();
+        }
+
+        function openTacticsModal() {
+            const modal = document.getElementById('tactics-modal');
+            renderSavedTacticsList();
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeTacticsModal() {
+            const modal = document.getElementById('tactics-modal');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+        }
+
+        function showTacticsToast(msg) {
+            const el = document.getElementById('tactics-toast-msg');
+            if (!el) return;
+            el.textContent = msg;
+            setTimeout(() => { if (el.textContent === msg) el.textContent = ''; }, 3000);
+        }
+
+        function saveCurrentTacticMemo() {
+            const input = document.getElementById('input-tactic-title');
+            const title = (input?.value || '').trim() || `作戦メモ ${state.savedTactics.length + 1}`;
+            const now = new Date();
+            const timeStr = `${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
+
+            const snapshot = {
+                id: `tactic_${Date.now()}`,
+                title,
+                savedAt: timeStr,
+                courtMode: state.courtMode,
+                allyColorKey: state.allyColorKey,
+                enemyColorKey: state.enemyColorKey,
+                allyFormation: state.allyFormation,
+                enemyFormation: state.enemyFormation,
+                players: JSON.parse(JSON.stringify(state.players)),
+                benchPlayers: JSON.parse(JSON.stringify(state.benchPlayers)),
+                quickMemoBody: state.quickMemoBody,
+                ball: { ...state.ball },
+                drawStrokes: JSON.parse(JSON.stringify(state.drawStrokes)),
+                ghostTrails: JSON.parse(JSON.stringify(state.ghostTrails)),
+                props: JSON.parse(JSON.stringify(state.props))
+            };
+
+            state.savedTactics.unshift(snapshot);
+            if (input) input.value = '';
+            renderSavedTacticsList();
+            showTacticsToast(`「${title}」を保存しました！`);
+        }
+
+        function loadTacticMemo(tacticId) {
+            const memo = state.savedTactics.find(t => t.id === tacticId);
+            if (!memo) return;
+
+            state.courtMode = memo.courtMode === 'half' ? 'half-top' : memo.courtMode;
+            state.allyColorKey = UNIFORM_PALETTE.some(c => c.key === memo.allyColorKey) ? memo.allyColorKey : 'blue';
+            state.enemyColorKey = UNIFORM_PALETTE.some(c => c.key === memo.enemyColorKey) ? memo.enemyColorKey : 'red';
+            state.allyFormation = memo.allyFormation;
+            state.enemyFormation = memo.enemyFormation;
+            state.players = JSON.parse(JSON.stringify(memo.players));
+            state.benchPlayers = memo.benchPlayers
+                ? JSON.parse(JSON.stringify(memo.benchPlayers))
+                : { ally: Array(BENCH_COUNT).fill(''), enemy: Array(BENCH_COUNT).fill('') };
+            state.quickMemoBody = memo.quickMemoBody || '';
+            const qBodyEl = document.getElementById('quick-memo-body');
+            if (qBodyEl) qBodyEl.value = state.quickMemoBody;
+            if (state.quickMemoBody) {
+                toggleQuickMemoBar(true);
+            }
+
+            state.ball = { ...memo.ball };
+            state.drawStrokes = JSON.parse(JSON.stringify(memo.drawStrokes));
+            state.ghostTrails = JSON.parse(JSON.stringify(memo.ghostTrails));
+            state.props = memo.props ? JSON.parse(JSON.stringify(memo.props)) : [];
+            state.activeGhostDraft = null;
+            state.ghostArmedPlayerId = null;
+            state.selectedPlayerIds = [];
+            state.isBallSelected = false;
+
+            const allySelect = document.getElementById('select-formation-ally');
+            const enemySelect = document.getElementById('select-formation-enemy');
+            if (allySelect) allySelect.value = state.allyFormation;
+            if (enemySelect) enemySelect.value = state.enemyFormation;
+
+            updateTeamColorUI();
+
+            renderPitchLines();
+            resizePitch();
+            renderTokens();
+            renderBenchTrays();
+            closeTacticsModal();
+        }
+
+        function deleteTacticMemo(tacticId) {
+            state.savedTactics = state.savedTactics.filter(t => t.id !== tacticId);
+            renderSavedTacticsList();
+        }
+
+        function renderSavedTacticsList() {
+            const listEl = document.getElementById('tactics-saved-list');
+            if (!listEl) return;
+
+            if (state.savedTactics.length === 0) {
+                listEl.innerHTML = `
+                    <div class="text-center py-8 text-slate-400 text-sm">
+                        <i class="fa-regular fa-folder-open text-2xl mb-2 block text-slate-500"></i>
+                        保存された作戦メモはまだありません。<br>
+                        上の欄にタイトルを入れて「保存」を押すと、いつでも呼び出せます。
+                    </div>
+                `;
+                return;
+            }
+
+            listEl.innerHTML = state.savedTactics.map(memo => {
+                const modeLabel = memo.courtMode === 'full' ? '全面' : (memo.courtMode === 'half-bottom' ? '半面(下)' : '半面(上)');
+                const allyUniform = UNIFORM_PALETTE.find(c => c.key === memo.allyColorKey) || UNIFORM_PALETTE[1];
+                const enemyUniform = UNIFORM_PALETTE.find(c => c.key === memo.enemyColorKey) || UNIFORM_PALETTE[0];
+                const allyLabel = memo.allyFormation === 'none' ? '無し' : memo.allyFormation;
+                const enemyLabel = memo.enemyFormation === 'none' ? '無し' : memo.enemyFormation;
+                return `
+                    <div class="flex items-center justify-between gap-2 bg-slate-900/90 border border-slate-700 rounded-xl p-3 hover:border-emerald-500/50 transition">
+                        <div class="min-w-0 flex-1">
+                            <div class="font-bold text-white text-sm truncate">${escapeHtml(memo.title)}</div>
+                            <div class="text-[11px] text-slate-400 mt-0.5 flex flex-wrap gap-2">
+                                <span><i class="fa-regular fa-clock mr-0.5"></i>${memo.savedAt}</span>
+                                <span class="text-amber-400 font-bold">${modeLabel}</span>
+                                <span>${allyUniform.label}:${allyLabel} / ${enemyUniform.label}:${enemyLabel}</span>
+                                <span>線:${memo.drawStrokes.length}本 / 残像:${memo.ghostTrails.length}個</span>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button onclick="loadTacticMemo('${memo.id}')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs transition">
+                                呼び出し
+                            </button>
+                            <button onclick="deleteTacticMemo('${memo.id}')" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-rose-600 text-slate-300 hover:text-white transition" title="削除">
+                                <i class="fa-solid fa-trash-can"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function exportAllBoardData() {
+            const payload = {
+                version: 1,
+                sport: 'basketball',
+                exportedAt: new Date().toISOString(),
+                savedTactics: state.savedTactics,
+                savedRosters: state.savedRosters
+            };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `basketball_tactics_data_${new Date().toISOString().slice(0, 10)}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showTacticsToast('作戦メモと名簿データをファイルに書き出しました');
+        }
+
+        function importAllBoardData(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    if (Array.isArray(data.savedTactics)) {
+                        state.savedTactics = [...data.savedTactics, ...state.savedTactics];
+                    }
+                    if (Array.isArray(data.savedRosters)) {
+                        state.savedRosters = [...data.savedRosters, ...state.savedRosters];
+                    }
+                    renderSavedTacticsList();
+                    renderRosterPresets();
+                    showTacticsToast('ファイルから作戦メモと名簿を読み込みました！');
+                } catch (_) {
+                    showTacticsToast('ファイルの読み込みに失敗しました');
+                }
+                event.target.value = '';
+            };
+            reader.readAsText(file);
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            const singleInput = document.getElementById('input-player-name');
+            if (singleInput) {
+                singleInput.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') saveSinglePlayerName();
+                });
+            }
+
+            initPlayersData();
+            updateTeamColorUI();
+            renderPitchLines();
+            resizePitch();
+            renderTokens();
+            renderBenchTrays();
+            setupDrawingCanvas();
+            setupLassoSelection();
+
+            document.addEventListener('pointerdown', (e) => {
+                const popover = document.getElementById('team-color-popover');
+                if (popover && !popover.classList.contains('hidden')) {
+                    if (!popover.contains(e.target) && !e.target.closest('#btn-color-ally') && !e.target.closest('#btn-color-enemy')) {
+                        popover.classList.add('hidden');
+                        state.colorPickerTeam = null;
+                    }
+                }
+
+                const penPopover = document.getElementById('pen-options-popover');
+                if (penPopover && !penPopover.classList.contains('hidden')) {
+                    if (!penPopover.contains(e.target) && !e.target.closest('#btn-tool-line') && !e.target.closest('#btn-tool-arrow') && !e.target.closest('#btn-tool-dashed')) {
+                        closePenOptionsPopover();
+                    }
+                }
+
+                const courtPopover = document.getElementById('court-mode-popover');
+                if (courtPopover && !courtPopover.classList.contains('hidden')) {
+                    if (!courtPopover.contains(e.target) && !e.target.closest('#btn-court-mode-trigger')) {
+                        closeCourtModeMenu();
+                    }
+                }
+
+                const propsPopover = document.getElementById('props-popover');
+                if (propsPopover && !propsPopover.classList.contains('hidden')) {
+                    if (!propsPopover.contains(e.target) && !e.target.closest('#btn-props-trigger')) {
+                        closePropsPopover();
+                    }
+                }
+            });
+
+            const wrapper = document.getElementById('pitch-wrapper');
+            const mainStage = document.getElementById('main-stage');
+            if (window.ResizeObserver) {
+                const ro = new ResizeObserver(() => {
+                    resizePitch();
+                });
+                if (wrapper) ro.observe(wrapper);
+                if (mainStage) ro.observe(mainStage);
+            }
+        });
+
+        window.addEventListener('resize', () => {
+            resizePitch();
+        });
+    </script>
+</body>
+</html>
